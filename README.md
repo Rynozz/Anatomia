@@ -4,6 +4,18 @@ Offline-first clinical 3D human anatomy atlas built with **Three.js**, **React 1
 
 > **Version:** `1.5.1` · **100% Offline** · **Male & Female**
 
+## Downloads (v1.5.1)
+
+- **Web View / PWA (iOS & Android, Instant):** https://anatomia-rynozz.netlify.app
+  - **iOS (Safari):** Tap **Share** → **Add to Home Screen**
+  - **Android (Chrome):** Tap **⋮** → **Add to Home screen / Install app**
+- **Android Release APK (`v1.5.1`, `d02d518`, v2+v3 signed):** [GitHub Release v1.5.1](https://github.com/Rynozz/Anatomia/releases/tag/v1.5.1)
+  - File: `Anatomia-v1.5.1-release.apk` (`321,562,309` bytes)
+  - SHA-256: `486cb0bbcafe3bd10da519605f6d4ad7a63cda5d8b1cec7028a2cc7801ebd0f9`
+- **Standalone Offline Web/PWA Bundle:** `Anatomia-v1.5.1-web-pwa-d02d518.zip` (`321,084,571` bytes)
+  - SHA-256: `43da0c66850a5877120430d62bcbaa79fe4e975157d7ae64356cd035faa00193`
+- **iOS `.ipa`:** `.github/workflows/build-ios.yml` (`release_tag: v1.5.1`) is ready on `main` and pending GitHub Actions billing limits.
+
 ## Key Features
 
 - **14 Anatomical Systems (Male & Female):** Skeletal, Connective, Muscular, Arterial, Venous, Nervous, Respiratory, Digestive, Cardiac, Brain, Urinary, Lymphatic, Endocrine, and Reproductive (`2,913+` named structures with multi-primitive glTF metadata inheritance).
