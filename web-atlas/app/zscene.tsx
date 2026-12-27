@@ -45,6 +45,7 @@ interface Props {
   systemLevels?:Partial<Record<SystemId,number>>;
   fadedIds?:string[];
   eyesGlbUrl?:string;
+  onQuizEmpty?:(badIds:string[])=>void;
 }
 
 
@@ -312,7 +313,7 @@ function makeFiberMap(){
   return tex;
 }
 
-export default function ZAnatomyScene({atlas,state,onSelect,onProgress,onError,fade=false,hiddenIds=[],female=false,muscleLayer=3,sliceTopPct=100,sliceBottomPct=0,sliceSagittalPct=0,systemOpacities={},quizMode=false,jointConfig=null,focusIds=[],heartCut=false,measureMode=false,measureType='distance',annotations=[],measureClearSeq=0,onMeasureChange,systemLevels={},fadedIds=[]}:Props){
+export default function ZAnatomyScene({atlas,state,onSelect,onProgress,onError,fade=false,hiddenIds=[],female=false,muscleLayer=3,sliceTopPct=100,sliceBottomPct=0,sliceSagittalPct=0,systemOpacities={},quizMode=false,jointConfig=null,focusIds=[],heartCut=false,measureMode=false,measureType='distance',annotations=[],measureClearSeq=0,onMeasureChange,systemLevels={},fadedIds=[],onQuizEmpty}:Props){
   const levelsRef=useRef(systemLevels);levelsRef.current=systemLevels;
   const fadedRef=useRef(fadedIds);fadedRef.current=fadedIds;
   const femaleRef=useRef(female);femaleRef.current=female;
@@ -325,6 +326,8 @@ export default function ZAnatomyScene({atlas,state,onSelect,onProgress,onError,f
   const systemMatsRef=useRef<Partial<Record<SystemId,T.MeshStandardMaterial[]>>>({});
   const botClipPlaneRef=useRef(new T.Plane(new T.Vector3(0,1,0),10));
   const quizModeRef=useRef(quizMode);quizModeRef.current=quizMode;
+  const onQuizEmptyRef=useRef(onQuizEmpty);onQuizEmptyRef.current=onQuizEmpty;
+  const lastEmptyQuizKeyRef=useRef('');
   const jointRef=useRef(jointConfig);jointRef.current=jointConfig;
   const jointGroupRef=useRef<T.Group|null>(null);
   const jointActiveKeyRef=useRef('');
@@ -398,19 +401,20 @@ export default function ZAnatomyScene({atlas,state,onSelect,onProgress,onError,f
     const horiz=view==='side'?s.z:(view==='three-quarter'?Math.hypot(s.x,s.z)*0.72:s.x);
     const half=Math.max(s.y*0.5,horiz*0.5/asp);
     let shiftFrac=0;
-    if(quizModeRef.current&&targetBox){zoomMult=Math.max(zoomMult,1.75);shiftFrac=0.28;}
+    if(quizModeRef.current&&targetBox){zoomMult=Math.max(zoomMult,1.85);shiftFrac=0.34;}
     else if(jointRef.current&&targetBox){zoomMult=Math.max(zoomMult,1.82);shiftFrac=0.35;}
     else if(stateRef.current.isolate&&targetBox){zoomMult=Math.max(zoomMult,1.5);shiftFrac=0.24;}
     else if(targetBox){c.y-=Math.max(s.y*0.06,0.01);}
     const fitDist=(half/Math.tan((cam.fov*Math.PI)/360))*1.28*zoomMult;
-    const dist=Math.max(fitDist,Math.max(s.x,s.y,s.z)*1.15*zoomMult,0.045);
+    const dist=Math.max(fitDist,Math.max(s.x,s.y,s.z)*1.15*zoomMult,0.03);
     if(shiftFrac>0){const halfVisH=dist*Math.tan((cam.fov*Math.PI)/360);c.y-=halfVisH*shiftFrac;}
     const goalPos=new T.Vector3();
     if(view==='back')goalPos.set(c.x,c.y,c.z-dist);
     else if(view==='side')goalPos.set(c.x+dist,c.y,c.z);
     else if(view==='front')goalPos.set(c.x,c.y,c.z+dist);
     else goalPos.set(c.x+dist*0.38,c.y+dist*0.08,c.z+dist*0.92);
-    if(!framedRef.current){
+    if(!framedRef.current||(quizModeRef.current&&targetBox)){
+      if(quizModeRef.current&&rootRef.current)rootRef.current.rotation.y=0;
       ctrl.target.copy(c);
       cam.position.copy(goalPos);
       camGoalPosRef.current=null;
@@ -480,7 +484,7 @@ export default function ZAnatomyScene({atlas,state,onSelect,onProgress,onError,f
       const isMalePart=femaleRef.current&&((entry.system==='reproductive'&&!entry.femaleOnly)||/\b(penis|penile|testis|testes|testicular|scrotum|scrotal|epididymis|ductus deferens|vas deferens|prostate|prostatic|seminal|bulbourethral|corpus cavernosum|corpus spongiosum|glans penis|prepuce|foreskin|spermatic|cremaster|ejaculatory|pudendal)\b/i.test(entry.name??'')||/genital branch/i.test(entry.name??''));
       const isFemaleOnly=!femaleRef.current&&!!entry.femaleOnly;
       const isMaleOnly=femaleRef.current&&!!entry.maleOnly;
-      const skullLift=brainOn&&visSet.has('skeletal')&&skullCapIds.has(pid);const hideSinus=skullLift&&/sinus/i.test(entry.name??'');if(!entry.cachedBox)entry.cachedBox=new T.Box3().setFromObject(entry.mesh);
+      const skullLift=brainOn&&visSet.has('skeletal')&&skullCapIds.has(pid);const hideSinus=!isSel&&skullLift&&/sinus/i.test(entry.name??'');if(!entry.cachedBox)entry.cachedBox=new T.Box3().setFromObject(entry.mesh);
       const isStrayVentricle = (entry.system==='cardiac'||(fSet&&fSet.has(pid)&&visSet.has('cardiac')))&&(/fourth ventricle|third ventricle|lateral ventricle|cerebral aqueduct|choroid plexus|tela choroidea|auricularis/i.test(entry.name??'')||entry.cachedBox.min.y>1.36);
       const isFemConnLig=femaleRef.current&&!!entry.femaleOnly&&/ligament/i.test(entry.name??'')&&visSet.has('connective');
       const isProcBreast=entry.system==='integumentary'&&!!entry.isBreastPart;
@@ -539,7 +543,7 @@ export default function ZAnatomyScene({atlas,state,onSelect,onProgress,onError,f
       const isVenaCavaTail=isHeartView&&(/inferior vena cava|vena cava inferior|inferior segment/i.test(entry.name??'')||entry.cachedBox.min.y<1.06);
       if((isSel&&st.isolate)||(fSet&&fSet.has(pid)&&entry.mesh.visible)||(singleSys&&entry.system===singleSys&&entry.mesh.visible)){
         if(!entry.cachedBox)entry.cachedBox=new T.Box3().setFromObject(entry.mesh);
-        if(isSel&&st.isolate)selBox.union(entry.cachedBox);
+        if(isSel&&st.isolate&&entry.mesh.visible)selBox.union(entry.cachedBox);
         if(fSet&&fSet.has(pid)&&entry.mesh.visible&&!isVenaCavaTail)focusBox.union(entry.cachedBox);
         if(singleSys&&entry.system===singleSys&&entry.mesh.visible&&!isVenaCavaTail)singleBox.union(entry.cachedBox);
       }
@@ -604,7 +608,15 @@ export default function ZAnatomyScene({atlas,state,onSelect,onProgress,onError,f
     }
 
     if(st.isolate&&!selBox.isEmpty()){
+      lastEmptyQuizKeyRef.current='';
       applyView(st.view,selBox);
+    }else if(quizModeRef.current&&st.isolate&&st.selected.length>0&&selBox.isEmpty()&&[...visSet].every(sid=>loadedSysRef.current.has(sid)&&!loadingSysRef.current.has(sid))){
+      const emptyKey=st.selected.slice().sort().join(',');
+      if(lastEmptyQuizKeyRef.current!==emptyKey){
+        lastEmptyQuizKeyRef.current=emptyKey;
+        const bad=[...st.selected];
+        queueMicrotask(()=>onQuizEmptyRef.current?.(bad));
+      }
     }else if(fKey&&!focusBox.isEmpty()){
       const allReady=[...visSet].every(sid=>loadedSysRef.current.has(sid));
       const fullKey=`${fKey}:${allReady?'1':'0'}`;
@@ -1274,10 +1286,10 @@ export default function ZAnatomyScene({atlas,state,onSelect,onProgress,onError,f
     const rim=new T.DirectionalLight(0xf2f5fa,1.05);rim.position.set(-2.2,2.6,-3.4);scene.add(rim);
     const backFill=new T.DirectionalLight(0xf4f7ff,0.95);backFill.position.set(2.0,2.2,-3.4);scene.add(backFill);
 
-    const camera=new T.PerspectiveCamera(36,(el.clientWidth||window.innerWidth)/(el.clientHeight||window.innerHeight),0.08,20);
+    const camera=new T.PerspectiveCamera(36,(el.clientWidth||window.innerWidth)/(el.clientHeight||window.innerHeight),0.004,20);
     cameraRef.current=camera;
     const controls=new OrbitControls(camera,renderer.domElement);
-    controls.enableDamping=true;controls.dampingFactor=0.07;controls.minDistance=0.03;controls.maxDistance=8;
+    controls.enableDamping=true;controls.dampingFactor=0.07;controls.minDistance=0.02;controls.maxDistance=8;
     controlsRef.current=controls;
 
     const root=new T.Group();scene.add(root);rootRef.current=root;

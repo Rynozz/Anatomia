@@ -341,11 +341,14 @@ export default function Home(){
   const [quizOptions,setQuizOptions]=useState<Concept[]>([]);
   const [quizAnswer,setQuizAnswer]=useState<string|null>(null);
   const [quizScore,setQuizScore]=useState({right:0,total:0});
+  const badQuizIdsRef=useRef<Set<string>>(new Set());
+  const quizRetryRef=useRef(0);
 
   const source=edition_(modelVariant,language);
 
   useEffect(()=>{
     const abort=new AbortController();
+    badQuizIdsRef.current.clear();quizRetryRef.current=0;
     setProgress(0);setError('');setAtlas(null);setChosen(null);setDetails(false);
     setHiddenIds([]);setFadedIds([]);setUndoStack([]);
     setFocusIds([]);setActiveJoint(null);setJointsOpen(false);setQuizOpen(false);setOpenPopover(null);setHeartCut(false);setActiveRegion('full');
@@ -684,17 +687,52 @@ export default function Home(){
     setFadeOthers(false);setHiddenIds([]);setFocusIds([]);setHeartCut(false);setSystemLevels({...systemLevels,muscular:3});setSliceTopPct(100);setSliceBottomPct(0);setState(s=>({...initial(modelVariant),view:'front',reset:s.reset+1}));
   };
 
-  const startQuizQuestion=()=>{
+  const isQuizPartRenderable=(p:{id:string;name:string;system:SystemId;femaleOnly?:boolean;maleOnly?:boolean},qSys:Set<SystemId>,isFemale:boolean)=>{
+    if(!qSys.has(p.system))return false;
+    if(badQuizIdsRef.current.has(p.id))return false;
+    if(/\.(g|j|[oe]\d*[lr]?)$/i.test(p.name))return false;
+    if(isFemale&&(p.maleOnly||/\b(penis|penile|testis|testes|testicular|scrotum|scrotal|epididymis|ductus deferens|vas deferens|prostate|prostatic|seminal|bulbourethral|corpus cavernosum|corpus spongiosum|glans penis|prepuce|foreskin|spermatic|cremaster|ejaculatory|pudendal)\b/i.test(p.name)||/genital branch/i.test(p.name)))return false;
+    if(!isFemale&&p.femaleOnly)return false;
+    if(p.system==='muscular'&&/(palmar aponeurosis|fascia.*hand|hand.*fascia|palmar fascia|dorsal.*fascia.*hand|dorsal.*aponeurosis|fibrous sheath|synovial sheath|tendon sheath|digital sheath|orbital septum|superior tarsus|inferior tarsus|tarsal plate|palpebral.*ligament)/i.test(p.name))return false;
+    if(p.system==='cardiac'&&/fourth ventricle|third ventricle|lateral ventricle|cerebral aqueduct|choroid plexus|tela choroidea|auricularis/i.test(p.name))return false;
+    return true;
+  };
+
+  const pickQuizQuestion=(isRetry=false)=>{
     if(!atlas||atlas.concepts.length<4)return;
-    const qSys=new Set(['skeletal','muscular','cardiac','brain','respiratory','digestive','urinary','endocrine']);const validIds=new Set(atlas.parts.filter(p=>qSys.has(p.system)).map(p=>p.id));const pool=atlas.concepts.filter(c=>c.elements.length>0&&c.elements.some(id=>validIds.has(id))&&c.name.length>3&&c.name.length<38&&!/\.(g|[oe]\d*[lr]?)$/i.test(c.name));
+    if(!isRetry)quizRetryRef.current=0;
+    const isFemale=modelVariant==='female';
+    const qSys=new Set<SystemId>(['skeletal','muscular','cardiac','brain','respiratory','digestive','urinary','endocrine']);
+    const partById=new Map(atlas.parts.map(p=>[p.id,p as {id:string;name:string;system:SystemId;femaleOnly?:boolean;maleOnly?:boolean}]));
+    const validIds=new Set<string>();
+    for(const p of partById.values()){
+      if(isQuizPartRenderable(p,qSys,isFemale))validIds.add(p.id);
+    }
+    const pool=atlas.concepts.filter(c=>
+      c.elements.length>0&&
+      c.elements.some(id=>validIds.has(id))&&
+      c.name.length>3&&c.name.length<38&&
+      !/\.(g|j|[oe]\d*[lr]?)$/i.test(c.name)
+    );
     if(pool.length<4)return;
     const picked:Concept[]=[];
-    while(picked.length<4){
+    const pickedLabels=new Set<string>();
+    let guard=0;
+    while(picked.length<4&&guard<pool.length*4){
+      guard++;
       const c=pool[Math.floor(Math.random()*pool.length)];
-      if(!picked.some(x=>x.id===c.id))picked.push(c);
+      const lbl=name(c.name).trim().toLowerCase();
+      if(!picked.some(x=>x.id===c.id)&&!pickedLabels.has(lbl)){
+        picked.push(c);
+        pickedLabels.add(lbl);
+      }
     }
-    const target=picked[Math.floor(Math.random()*4)];
-    const targetSys=('engine' in atlas)?[...new Set(atlas.parts.filter(p=>target.elements.includes(p.id)).map(p=>p.system))]:[];
+    if(picked.length<4)return;
+    const target=picked[Math.floor(Math.random()*picked.length)];
+    const targetElements=target.elements.filter(id=>validIds.has(id));
+    if(targetElements.length===0)return;
+    const targetSys=('engine' in atlas)?[...new Set(targetElements.map(id=>partById.get(id)?.system).filter((s):s is SystemId=>!!s))]:[];
+    const ensureSys:SystemId[]=targetSys.length?targetSys:['skeletal'];
     setQuizTarget(target);
     setQuizOptions(picked);
     setQuizAnswer(null);
@@ -702,12 +740,36 @@ export default function Home(){
     setJointsOpen(false);
     setFocusIds([]);
     setHiddenIds([]);
+    setFadedIds([]);
     setFadeOthers(false);
+    setHeartCut(false);
+    setSliceTopPct(100);
+    setSliceBottomPct(0);
+    setSliceSagittalPct(0);
+    setSystemLevels(prev=>{
+      const next={...prev};
+      for(const sid of ensureSys)next[sid]=3;
+      return next;
+    });
+    setSystemOpacities(prev=>{
+      const next={...prev};
+      for(const sid of ensureSys)next[sid]=1;
+      return next;
+    });
     setQuizOpen(true);
     setScreen('viewer');
     setOpenPopover(null);
     setDetails(false);
-    setState(s=>({...s,visible:targetSys.length?targetSys:['skeletal'],selected:target.elements,isolate:true,explode:0,rotate:false,reset:s.reset+1}));
+    setState(s=>({...s,visible:ensureSys,selected:targetElements,isolate:true,explode:0,rotate:false,view:'front',reset:s.reset+1}));
+  };
+
+  const startQuizQuestion=()=>pickQuizQuestion(false);
+
+  const handleQuizEmpty=(badIds:string[])=>{
+    if(quizRetryRef.current>=12)return;
+    quizRetryRef.current+=1;
+    badIds.forEach(id=>badQuizIdsRef.current.add(id));
+    pickQuizQuestion(true);
   };
 
   const togglePopover=(k:'orbit'|'slice'|'layers'|'cross-section'|'presets')=>setOpenPopover(cur=>cur===k?null:k);
@@ -811,6 +873,7 @@ export default function Home(){
             sliceBottomPct={sliceBottomPct}
             sliceSagittalPct={sliceSagittalPct}
             quizMode={quizOpen}
+            onQuizEmpty={handleQuizEmpty}
             measureType={measureType}
             annotations={annotations}
             measureClearSeq={measureClearSeq}
