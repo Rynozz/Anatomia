@@ -1,0 +1,3 @@
+name: "Anatomia CodeQL Config"
+paths-ignore:
+  - "src/main/assets/viewer/**"

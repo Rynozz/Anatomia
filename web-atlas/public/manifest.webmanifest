@@ -1,0 +1,19 @@
+{
+  "name": "Anatomia \u2014 Human Anatomy",
+  "short_name": "Anatomia",
+  "description": "Interactive offline 3D human anatomy atlas with 2,595+ structures.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0b1116",
+  "theme_color": "#0f766e",
+  "icons": [
+    {
+      "src": "./favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

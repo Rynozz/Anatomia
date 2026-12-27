@@ -1,0 +1,36 @@
+# Dependencies
+node_modules/
+web-atlas/node_modules/
+
+# Build outputs & bundled viewer assets (populated by scripts/sync-viewer.sh)
+web-atlas/dist/
+src/main/assets/viewer/
+build/
+android/**/build/
+.gradle/
+.kotlin/
+local.properties
+*.tsbuildinfo
+
+# Packages, archives, backups & patch artifacts
+*.apk
+*.aab
+*.ipa
+*.zip
+*.gz
+*.br
+*.tar
+*.bak
+*.patch
+*.orig
+
+# Python & OS caches
+__pycache__/
+*.py[cod]
+.DS_Store
+Thumbs.db
+
+# Large binary 3D model caches (provisioned out-of-band / via CI releases)
+web-atlas/public/models/zanatomy/*.glb
+web-atlas/public/models/zanatomy-female/*.glb
+web-atlas/public/models/*.bin

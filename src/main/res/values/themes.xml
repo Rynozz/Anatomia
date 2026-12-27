@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.AnatomyApp.NoActionBar" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="android:windowBackground">#11151D</item>
+        <item name="android:colorBackground">#11151D</item>
+        <item name="colorPrimary">#3B82F6</item>
+        <item name="colorOnPrimary">#FFFFFF</item>
+        <item name="colorSurface">#1A202C</item>
+        <item name="colorOnSurface">#FFFFFF</item>
+        <item name="android:navigationBarColor">#11151D</item>
+        <item name="android:statusBarColor">#11151D</item>
+    </style>
+
+    <style name="Theme.AnatomyApp.Light.NoActionBar" parent="Theme.Material3.Light.NoActionBar">
+        <item name="android:windowBackground">#F8FAFC</item>
+        <item name="colorPrimary">#2563EB</item>
+        <item name="colorOnPrimary">#FFFFFF</item>
+        <item name="colorSurface">#FFFFFF</item>
+        <item name="colorOnSurface">#0F172A</item>
+    </style>
+
+    <style name="Widget.AnatomyApp.TextAppearance.Body1" parent="TextAppearance.Material3.BodyMedium">
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:textSize">16sp</item>
+    </style>
+
+    <style name="Widget.AnatomyApp.TextAppearance.Subtitle" parent="TextAppearance.Material3.BodySmall">
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textSize">14sp</item>
+    </style>
+
+    <style name="Widget.AnatomyApp.Button.Primary" parent="Widget.Material3.Button">
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:padding">12dp</item>
+        <item name="android:minHeight">48dp</item>
+    </style>
+</resources>

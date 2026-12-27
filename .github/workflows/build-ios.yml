@@ -1,0 +1,85 @@
+name: Build Unsigned iOS IPA
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'GitHub Release tag containing Anatomia APK'
+        required: true
+        default: 'v1.5.1'
+
+permissions:
+  contents: write
+
+jobs:
+  build-ios:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+
+      - name: Extract prebuilt web viewer from existing APK release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${{ github.event.inputs.release_tag }}"
+          mkdir -p /tmp/apk_extract /tmp/ios_wrapper/www
+          gh release download "$TAG" -p "*.apk" -D /tmp/apk_extract
+          APK_FILE=$(find /tmp/apk_extract -name "*.apk" | head -n 1)
+          unzip -q "$APK_FILE" "assets/viewer/*" -d /tmp/apk_extract
+          cp -R /tmp/apk_extract/assets/viewer/. /tmp/ios_wrapper/www/
+          ls -la /tmp/ios_wrapper/www
+
+      - name: Generate ephemeral Capacitor iOS project in /tmp
+        run: |
+          cd /tmp/ios_wrapper
+          npm init -y
+          npm install @capacitor/core@^6 @capacitor/cli@^6 @capacitor/ios@^6
+          cat << 'CAPEOF' > capacitor.config.json
+          {
+            "appId": "com.rynozz.anatomia",
+            "appName": "Anatomia",
+            "webDir": "www"
+          }
+          CAPEOF
+          npx cap add ios
+          npx cap sync ios
+          cd /tmp/ios_wrapper/ios/App
+          pod install --repo-update
+
+      - name: Build unsigned IPA via Xcode
+        run: |
+          cd /tmp/ios_wrapper/ios/App
+          xcodebuild \
+            -workspace App.xcworkspace \
+            -scheme App \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -archivePath /tmp/Anatomia.xcarchive \
+            archive \
+            IPHONEOS_DEPLOYMENT_TARGET=15.0 \
+            MARKETING_VERSION=1.5.1 \
+            CURRENT_PROJECT_VERSION=1 \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO
+
+          mkdir -p /tmp/ipa_out/Payload
+          cp -R /tmp/Anatomia.xcarchive/Products/Applications/App.app /tmp/ipa_out/Payload/
+          cd /tmp/ipa_out
+          TAG="${{ github.event.inputs.release_tag }}"
+          zip -qr "/tmp/Anatomia-${TAG}.ipa" Payload
+          ls -lh "/tmp/Anatomia-${TAG}.ipa"
+
+      - name: Upload IPA to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${{ github.event.inputs.release_tag }}"
+          gh release upload "$TAG" "/tmp/Anatomia-${TAG}.ipa" --clobber

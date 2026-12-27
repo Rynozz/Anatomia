@@ -1,0 +1,65 @@
+name: Build Debug APK
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: web-atlas/package-lock.json
+
+      - name: Provision 3D anatomy models
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p src/main/assets/viewer/models
+          TAG=$(gh release list --limit 100 --json tagName,publishedAt -q '[.[] | select(.tagName | startswith("zanatomy-male-"))] | sort_by(.publishedAt) | reverse | .[0].tagName')
+          if [ -n "$TAG" ] && [ "$TAG" != "null" ]; then
+            gh release download "$TAG" -p '*.tar.gz' -D /tmp --clobber
+            for archive in /tmp/*.tar.gz; do
+              tar -xzf "$archive" -C src/main/assets/viewer/models
+            done
+          else
+            echo "::warning::No zanatomy-male-* release asset found; building viewer shell without bundled GLBs."
+          fi
+
+      - name: Build and sync web-atlas
+        run: |
+          (cd web-atlas && npm ci && npx tsc --noEmit)
+          ./scripts/sync-viewer.sh
+
+      - uses: actions/setup-java@v5
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: '8.14.4'
+
+      - name: Assemble debug APK
+        run: ./gradlew assembleDebug --stacktrace
+
+      - name: Publish debug APK to GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          APK_PATH=$(find . -path "*/outputs/apk/debug/*.apk" -type f | head -n 1)
+          test -n "$APK_PATH"
+          cp "$APK_PATH" /tmp/Anatomia-debug.apk
+          gh release create "debug-apk-${{ github.run_id }}" /tmp/Anatomia-debug.apk \
+            --title "Anatomia Debug APK (${{ github.run_id }})" \
+            --notes "Offline debug APK built from commit ${{ github.sha }}." \
+            --prerelease
