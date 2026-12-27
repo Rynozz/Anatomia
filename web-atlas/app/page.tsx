@@ -1630,7 +1630,7 @@ export default function Home(){
             <div className="about-card">
               <strong>Direct APK Updates</strong>
               <p className="muted">Download the latest builds and release notes directly from the official repository.</p>
-              <a className="about-update-btn" href="https://github.com/Rynozz/anatomy-app/releases" target="_blank" rel="noopener noreferrer">Check for Updates ↗</a>
+              <a className="about-update-btn" href="https://github.com/Rynozz/Anatomia/releases" target="_blank" rel="noopener noreferrer">Check for Updates ↗</a>
             </div>
             <div className="about-card">
               <strong>Touch Controls</strong>
