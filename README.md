@@ -6,7 +6,7 @@ Offline-first clinical 3D human anatomy atlas built with **Three.js**, **React 1
 
 ## Downloads (v1.5.1)
 
-- **Web View / PWA (iOS & Android, Instant):** https://anatomia-rynozz.netlify.app
+- **Web View / PWA (iOS & Android, Instant):** https://rynozz.github.io/Anatomia/
   - **iOS (Safari):** Tap **Share** → **Add to Home Screen**
   - **Android (Chrome):** Tap **⋮** → **Add to Home screen / Install app**
 - **Android Release APK (`v1.5.1`, `d02d518`, v2+v3 signed):** [GitHub Release v1.5.1](https://github.com/Rynozz/Anatomia/releases/tag/v1.5.1)
