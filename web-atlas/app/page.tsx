@@ -75,7 +75,7 @@ interface JointPreset{id:string;label:string;subtitle:string;view:'front'|'side'
 const JOINT_PRESETS:JointPreset[]=[
   {id:'hip',label:'Hip Joint',subtitle:'Coxofemoral · Ball & Socket',view:'front',pivot:'top',side:'right',
     stationary:['hip bone','ilium','ischium','pubis','acetabulum','sacrum','coccyx'],
-    moving:['femur','patella','tibia','fibula','tarsal','metatarsal','calcaneus','talus','navicular','cuboid','cuneiform','finger of foot'],
+    moving:['femur','patella','tibia','fibula','tarsal','metatarsal','calcaneus','talus','navicular','cuboid','cuneiform','finger of foot','sesamoid bones of foot'],
     moves:[
       {id:'flex',label:'Flexion / Extension',axis:'x',amp:0.48,desc:'Sagittal swing of the femur at the acetabulum'},
       {id:'abd',label:'Abduction / Adduction',axis:'z',amp:0.38,desc:'Coronal lateral/medial swing away from and toward midline'},
@@ -98,7 +98,7 @@ const JOINT_PRESETS:JointPreset[]=[
     ]},
   {id:'knee',label:'Knee Joint',subtitle:'Tibiofemoral · Modified Hinge',view:'side',pivot:'top',side:'right',
     stationary:['hip bone','ilium','ischium','pubis','femur','patella'],
-    moving:['tibia','fibula','tarsal','metatarsal','calcaneus','talus','navicular','cuboid','cuneiform','finger of foot'],
+    moving:['tibia','fibula','tarsal','metatarsal','calcaneus','talus','navicular','cuboid','cuneiform','finger of foot','sesamoid bones of foot'],
     moves:[
       {id:'flex',label:'Flexion / Extension',axis:'x',amp:0.62,desc:'Posterior flexion and anterior extension of the leg'},
       {id:'rot',label:'Axial Rotation',axis:'y',amp:0.22,desc:'Medial/lateral rotation when the knee is flexed'},
@@ -112,7 +112,7 @@ const JOINT_PRESETS:JointPreset[]=[
     ]},
   {id:'ankle',label:'Ankle Joint',subtitle:'Talocrural · Hinge',view:'side',pivot:'top',side:'right',
     stationary:['tibia','fibula'],
-    moving:['tarsal','metatarsal','calcaneus','talus','navicular','cuboid','cuneiform','finger of foot'],
+    moving:['tarsal','metatarsal','calcaneus','talus','navicular','cuboid','cuneiform','finger of foot','sesamoid bones of foot'],
     moves:[
       {id:'dorsi',label:'Dorsiflexion / Plantarflexion',axis:'x',amp:0.36,desc:'Upward toe lift and downward pointing at the talocrural mortise'},
       {id:'inv',label:'Inversion / Eversion',axis:'z',amp:0.28,desc:'Subtalar inward and outward tilting of the foot'},
@@ -665,6 +665,7 @@ export default function Home(){
     setHeartCut(false);
     setSliceTopPct(100);
     setSliceBottomPct(0);
+    setSystemLevels(prev=>({...prev,skeletal:3}));
     setFocusIds(allIds);
     setScreen('viewer');
     setState(s=>({...s,visible:['skeletal','borrowed'],selected:[],isolate:false,explode:0,rotate:false,view:jp.view,reset:s.reset+1}));

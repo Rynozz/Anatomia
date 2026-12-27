@@ -395,10 +395,11 @@ export default function ZAnatomyScene({atlas,state,onSelect,onProgress,onError,f
     const c=targetBox?targetBox.getCenter(new T.Vector3()):centerRef.current.clone();
     const s=targetBox?targetBox.getSize(new T.Vector3()):new T.Vector3(0.6,1.8,0.4);
     const asp=Math.max(cam.aspect||0.5,0.45);
-    const half=Math.max(s.y*0.5,s.x*0.5/asp);
+    const horiz=view==='side'?s.z:(view==='three-quarter'?Math.hypot(s.x,s.z)*0.72:s.x);
+    const half=Math.max(s.y*0.5,horiz*0.5/asp);
     let shiftFrac=0;
     if(quizModeRef.current&&targetBox){zoomMult=Math.max(zoomMult,1.75);shiftFrac=0.28;}
-    else if(jointRef.current&&targetBox){zoomMult=Math.max(zoomMult,1.32);shiftFrac=0.22;}
+    else if(jointRef.current&&targetBox){zoomMult=Math.max(zoomMult,1.82);shiftFrac=0.35;}
     else if(stateRef.current.isolate&&targetBox){zoomMult=Math.max(zoomMult,1.5);shiftFrac=0.24;}
     else if(targetBox){c.y-=Math.max(s.y*0.06,0.01);}
     const fitDist=(half/Math.tan((cam.fov*Math.PI)/360))*1.28*zoomMult;
@@ -454,7 +455,8 @@ export default function ZAnatomyScene({atlas,state,onSelect,onProgress,onError,f
     const hi=hiMatRef.current;
     const fList=focusRef.current;
     const fSet=fList.length>0?new Set(fList):null;
-    const fKey=fList.length>0?`${fList.length}:${fList[0]}`:'';
+    const jPresetId=jointRef.current?.id?.split(':')[0]??'';
+    const fKey=fList.length>0?`${jPresetId}:${fList.length}:${fList[0]}`:'';
     const focusBox=new T.Box3();
     const CUTS=['respiratory','digestive','urinary','cardiac','brain','reproductive','endocrine','sensory'];
     const chestOpen=false;
@@ -471,9 +473,10 @@ export default function ZAnatomyScene({atlas,state,onSelect,onProgress,onError,f
       const isSel=selSet.has(pid);
       const isHid=hiddenSet.has(pid)&&!isSel;
       if(!entryFadeMat)entryFadeMat=new T.MeshStandardMaterial({color:'#8b95a5',transparent:true,opacity:0.16,depthWrite:false,roughness:0.7});
-      // origin/insertion meshes belong to the skeleton's last level
-      const attachOk=isSel||(levels.skeletal??3)>=3||!/\.(ol|or|el|er)$/i.test(entry.name??'');
-      const layerOk=attachOk&&levelAllows(entry.system,entry.name??'',levels[entry.system as SystemId],isSel);
+      // origin/insertion meshes belong to the skeleton's last level; never hide focused joint bones
+      const inJointFocus=!!(jointRef.current&&fSet&&fSet.has(pid));
+      const attachOk=isSel||inJointFocus||(levels.skeletal??3)>=3||!/\.(ol|or|el|er)$/i.test(entry.name??'');
+      const layerOk=inJointFocus||(attachOk&&levelAllows(entry.system,entry.name??'',levels[entry.system as SystemId],isSel));
       const isMalePart=femaleRef.current&&((entry.system==='reproductive'&&!entry.femaleOnly)||/\b(penis|penile|testis|testes|testicular|scrotum|scrotal|epididymis|ductus deferens|vas deferens|prostate|prostatic|seminal|bulbourethral|corpus cavernosum|corpus spongiosum|glans penis|prepuce|foreskin|spermatic|cremaster|ejaculatory|pudendal)\b/i.test(entry.name??'')||/genital branch/i.test(entry.name??''));
       const isFemaleOnly=!femaleRef.current&&!!entry.femaleOnly;
       const isMaleOnly=femaleRef.current&&!!entry.maleOnly;
@@ -547,35 +550,7 @@ export default function ZAnatomyScene({atlas,state,onSelect,onProgress,onError,f
       }
       if(entry.system==='brain'&&entry.mesh.visible&&entry.cachedBox&&!entry.cachedBox.isEmpty()){const bb=entry.cachedBox;brainXRef.current={minX:Math.min(brainXRef.current.minX,bb.min.x),maxX:Math.max(brainXRef.current.maxX,bb.max.x)};}
     });
-    if(st.isolate&&!selBox.isEmpty()){
-      applyView(st.view,selBox);
-    }else if(fKey&&!focusBox.isEmpty()){
-      const allReady=[...visSet].every(sid=>loadedSysRef.current.has(sid));
-      const fullKey=`${fKey}:${allReady?'1':'0'}`;
-      if(lastFocusKeyRef.current!==fullKey){
-        lastFocusKeyRef.current=fullKey;
-        lastResetRef.current=st.reset;
-        if(rootRef.current)rootRef.current.rotation.y=0;
-        framedRef.current=true;
-        applyView(st.view,focusBox,1.08);
-      }
-    }else{
-      if(!fKey&&lastFocusKeyRef.current)lastFocusKeyRef.current='';
-      if(singleSys&&!singleBox.isEmpty()&&singleSysRef.current!==singleSys){
-        singleSysRef.current=singleSys;if(singleSys==='brain'||visSet.has('skeletal'))singleBox.expandByScalar(visSet.has('skeletal')?0.14:0.08);applyView(st.view,singleBox);
-      }else if(!singleSys&&singleSysRef.current&&!visBox.isEmpty()&&[...visSet].every(sid=>loadedSysRef.current.has(sid))){
-        singleSysRef.current='';
-        applyView(st.view,visBox);
-      }else if(st.reset!==lastResetRef.current&&[...visSet].every(sid=>loadedSysRef.current.has(sid))&&!visBox.isEmpty()){
-        lastResetRef.current=st.reset;
-        singleSysRef.current='';
-        if(rootRef.current)rootRef.current.rotation.y=0;
-        const isOrgansOnly=activeCuts.length>=2&&!visSet.has('skeletal')&&!visSet.has('muscular')&&!visSet.has('integumentary');
-        applyView(st.view,visBox,isOrgansOnly?0.84:1);
-      }
-    }
-
-    // Articulated Joint Movements pivot parenting
+    // Articulated Joint Movements pivot parenting (reset previous pivot before framing)
     const jc=jointRef.current;
     const jKey=jc?`${jc.id}:${jc.pivot}:${jc.movingIds.length}`:'';
     if(jointActiveKeyRef.current!==jKey&&rootRef.current){
@@ -625,6 +600,39 @@ export default function ZAnatomyScene({atlas,state,onSelect,onProgress,onError,f
           toAttach.forEach(m=>piv.attach(m));
           jointGroupRef.current=piv;
         }
+      }
+    }
+
+    if(st.isolate&&!selBox.isEmpty()){
+      applyView(st.view,selBox);
+    }else if(fKey&&!focusBox.isEmpty()){
+      const allReady=[...visSet].every(sid=>loadedSysRef.current.has(sid));
+      const fullKey=`${fKey}:${allReady?'1':'0'}`;
+      if(lastFocusKeyRef.current!==fullKey){
+        lastFocusKeyRef.current=fullKey;
+        lastResetRef.current=st.reset;
+        if(rootRef.current)rootRef.current.rotation.y=0;
+        framedRef.current=true;
+        const framedBox=focusBox.clone();
+        if(jointRef.current){
+          const fsz=framedBox.getSize(new T.Vector3());
+          framedBox.expandByScalar(Math.max(fsz.y*0.06,0.02));
+        }
+        applyView(st.view,framedBox,1.08);
+      }
+    }else{
+      if(!fKey&&lastFocusKeyRef.current)lastFocusKeyRef.current='';
+      if(singleSys&&!singleBox.isEmpty()&&singleSysRef.current!==singleSys){
+        singleSysRef.current=singleSys;if(singleSys==='brain'||visSet.has('skeletal'))singleBox.expandByScalar(visSet.has('skeletal')?0.14:0.08);applyView(st.view,singleBox);
+      }else if(!singleSys&&singleSysRef.current&&!visBox.isEmpty()&&[...visSet].every(sid=>loadedSysRef.current.has(sid))){
+        singleSysRef.current='';
+        applyView(st.view,visBox);
+      }else if(st.reset!==lastResetRef.current&&[...visSet].every(sid=>loadedSysRef.current.has(sid))&&!visBox.isEmpty()){
+        lastResetRef.current=st.reset;
+        singleSysRef.current='';
+        if(rootRef.current)rootRef.current.rotation.y=0;
+        const isOrgansOnly=activeCuts.length>=2&&!visSet.has('skeletal')&&!visSet.has('muscular')&&!visSet.has('integumentary');
+        applyView(st.view,visBox,isOrgansOnly?0.84:1);
       }
     }
   };
