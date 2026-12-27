@@ -42,7 +42,8 @@ function merge(meshes:T.Mesh[]){
 export function createSliceCaps(){
   const back=stencilMat(T.BackSide,T.IncrementWrapStencilOp);
   const front=stencilMat(T.FrontSide,T.DecrementWrapStencilOp);
-  const volume=new T.Mesh(new T.BufferGeometry(),back);
+  const emptyGeo=new T.BufferGeometry();
+  const volume=new T.Mesh(emptyGeo,back);
   volume.frustumCulled=false;
   const capMat=new T.MeshBasicMaterial({
     side:T.DoubleSide,toneMapped:false,
@@ -59,9 +60,10 @@ export function createSliceCaps(){
       if(!planes.length)return;
       const bySystem=new Map<string,T.Mesh[]>();
       for(const e of entries){
-        const m=e.mesh,mat=m.material as T.Material;
+        const m=e.mesh,mat=m.material as T.Material|T.Material[];
+        const isTransparent=Array.isArray(mat)?mat.some(x=>x.transparent):mat.transparent;
         // translucent layers (skin below 0.984, faded systems) get no solid fill
-        if(!m.visible||mat.transparent)continue;
+        if(!m.visible||isTransparent)continue;
         const list=bySystem.get(e.system);
         if(list)list.push(m);else bySystem.set(e.system,[m]);
       }
@@ -98,7 +100,7 @@ export function createSliceCaps(){
     },
     dispose(){
       cache.forEach(c=>c.geo.dispose());cache.clear();
-      back.dispose();front.dispose();capMat.dispose();quad.geometry.dispose();
+      emptyGeo.dispose();back.dispose();front.dispose();capMat.dispose();quad.geometry.dispose();
     },
   };
 }

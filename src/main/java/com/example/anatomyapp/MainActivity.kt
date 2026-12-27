@@ -31,12 +31,15 @@ class MainActivity : AppCompatActivity() {
     inner class TtsBridge {
         @JavascriptInterface
         fun speak(text: String) {
+            val safe = text.take(400)
             runOnUiThread {
                 tts?.stop()
-                tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "atlas_tts")
+                tts?.speak(safe, TextToSpeech.QUEUE_FLUSH, null, "atlas_tts")
             }
         }
     }
+
+    private var customViewCleanup: (() -> Unit)? = null
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -61,6 +64,7 @@ class MainActivity : AppCompatActivity() {
         val assetLoader = WebViewAssetLoader.Builder()
             .addPathHandler("/") { rawPath ->
                 val path = rawPath.trimStart('/').ifEmpty { "index.html" }
+                if (path.split('/').any { it == ".." }) return@addPathHandler null
                 try {
                     val (stream, mime) = if (path.endsWith(".gz")) {
                         val raw = assets.open("viewer/${path.removeSuffix(".gz")}").use { it.readBytes() }
@@ -132,6 +136,7 @@ class MainActivity : AppCompatActivity() {
             customViewCallback?.onCustomViewHidden()
             customViewCallback = null
         }
+        customViewCleanup = hideCustomFullscreen
 
         webView = WebView(this).apply {
             setBackgroundColor(Color.parseColor("#000000"))
@@ -144,6 +149,8 @@ class MainActivity : AppCompatActivity() {
                 javaScriptEnabled = true
                 domStorageEnabled = true
                 databaseEnabled = true
+                allowFileAccess = false
+                allowContentAccess = false
                 mediaPlaybackRequiresUserGesture = false
                 loadWithOverviewMode = true
                 useWideViewPort = true
@@ -154,9 +161,9 @@ class MainActivity : AppCompatActivity() {
             addJavascriptInterface(TtsBridge(), "AndroidTTS")
             webViewClient = object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-                    val u = request.url.toString()
-                    if (u.startsWith("https://github.com")) {
-                        startActivity(Intent(Intent.ACTION_VIEW, request.url))
+                    val uri = request.url
+                    if (uri.scheme == "https" && uri.host == "github.com") {
+                        runCatching { startActivity(Intent(Intent.ACTION_VIEW, uri)) }
                         return true
                     }
                     return false
@@ -221,6 +228,14 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onResume() { super.onResume(); webView.onResume() }
-    override fun onPause() { super.onPause(); webView.onPause() }
-    override fun onDestroy() { webView.destroy(); super.onDestroy() }
+    override fun onPause() { tts?.stop(); webView.onPause(); super.onPause() }
+    override fun onDestroy() {
+        customViewCleanup?.invoke()
+        customViewCleanup = null
+        tts?.stop()
+        tts?.shutdown()
+        tts = null
+        webView.destroy()
+        super.onDestroy()
+    }
 }

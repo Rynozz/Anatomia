@@ -330,10 +330,10 @@ export default function Home(){
   const [pendingAction,setPendingAction]=useState<PendingAction>(null);
 
   const [recents,setRecents]=useState<{id:string;name:string;modelView?:Sex;sex?:Sex}[]>(()=>{
-    try{return JSON.parse(localStorage.getItem('atlas3d_recents')||'[]');}catch{return[];}
+    try{const v=JSON.parse(localStorage.getItem('atlas3d_recents')||'[]');return Array.isArray(v)?v:[];}catch{return[];}
   });
   const [bookmarks,setBookmarks]=useState<{id:string;name:string;modelView?:Sex;sex?:Sex}[]>(()=>{
-    try{return JSON.parse(localStorage.getItem('atlas3d_bookmarks')||'[]');}catch{return[];}
+    try{const v=JSON.parse(localStorage.getItem('atlas3d_bookmarks')||'[]');return Array.isArray(v)?v:[];}catch{return[];}
   });
 
   // Study Quiz state
@@ -741,8 +741,11 @@ export default function Home(){
       sliceTopPct,sliceBottomPct,sliceSagittalPct,
       cameraView:state.view
     };
-    setUserPresets(prev=>[...prev,newPreset]);
-    try{localStorage.setItem('atlas3d_presets',JSON.stringify([...userPresets,newPreset]));}catch{}
+    setUserPresets(prev=>{
+      const next=[...prev,newPreset];
+      try{localStorage.setItem('atlas3d_presets',JSON.stringify(next));}catch{}
+      return next;
+    });
     setOpenPopover(null);
   };
 

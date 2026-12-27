@@ -124,8 +124,6 @@ def generate_bone_textures(tex_size=2048):
     albedo = Image.fromarray((albedo_np * 255).astype(np.uint8))
 
     # Normal map: flat with subtle surface detail
-    # Start with flat normal (128, 128, 255)
-    normal = Image.new('RGB', (tex_size, tex_size), (128, 128, 255))
     # Add height detail from noise
     height = noise_np
     # Convert height to normal (sobel-like)
@@ -183,7 +181,6 @@ def generate_ligament_textures(tex_size=2048):
     albedo = Image.fromarray((albedo_np * 255).astype(np.uint8))
 
     # Normal map: subtle fibrous direction
-    normal = Image.new('RGB', (tex_size, tex_size), (128, 128, 255))
     h = stripe_np
     dx = np.roll(h, -1, axis=1) - np.roll(h, 1, axis=1)
     dy = np.roll(h, -1, axis=0) - np.roll(h, 1, axis=0)
@@ -680,7 +677,11 @@ def main():
     L(f"Applying {args.preset} PBR material to {len(objs)} objects")
     if args.mirror_right_hand:
         sys.path.insert(0, str(Path(__file__).resolve().parent))
-        from fit_systems_to_skin import mirror_left_hand_to_right
+        try:
+            from fit_systems_to_skin import mirror_left_hand_to_right
+        except ImportError:
+            L("ERROR: --mirror-right-hand requires fit_systems_to_skin.py, which is not included in this repository.")
+            sys.exit(1)
         mirror_left_hand_to_right(objs)  # adds new copies; originals stay put
     bpy.ops.object.select_all(action='SELECT')
     export_glb(objs, out_path)

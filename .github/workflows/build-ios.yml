@@ -26,11 +26,12 @@ jobs:
       - name: Extract prebuilt web viewer from existing APK release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.event.inputs.release_tag }}
         run: |
-          TAG="${{ github.event.inputs.release_tag }}"
           mkdir -p /tmp/apk_extract /tmp/ios_wrapper/www
           gh release download "$TAG" -p "*.apk" -D /tmp/apk_extract
           APK_FILE=$(find /tmp/apk_extract -name "*.apk" | head -n 1)
+          test -n "$APK_FILE"
           unzip -q "$APK_FILE" "assets/viewer/*" -d /tmp/apk_extract
           cp -R /tmp/apk_extract/assets/viewer/. /tmp/ios_wrapper/www/
           ls -la /tmp/ios_wrapper/www
@@ -53,6 +54,8 @@ jobs:
           pod install --repo-update
 
       - name: Build unsigned IPA via Xcode
+        env:
+          TAG: ${{ github.event.inputs.release_tag }}
         run: |
           cd /tmp/ios_wrapper/ios/App
           xcodebuild \
@@ -73,13 +76,12 @@ jobs:
           mkdir -p /tmp/ipa_out/Payload
           cp -R /tmp/Anatomia.xcarchive/Products/Applications/App.app /tmp/ipa_out/Payload/
           cd /tmp/ipa_out
-          TAG="${{ github.event.inputs.release_tag }}"
           zip -qr "/tmp/Anatomia-${TAG}.ipa" Payload
           ls -lh "/tmp/Anatomia-${TAG}.ipa"
 
       - name: Upload IPA to GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.event.inputs.release_tag }}
         run: |
-          TAG="${{ github.event.inputs.release_tag }}"
           gh release upload "$TAG" "/tmp/Anatomia-${TAG}.ipa" --clobber

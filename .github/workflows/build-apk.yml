@@ -24,13 +24,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          mkdir -p src/main/assets/viewer/models
+          mkdir -p src/main/assets/viewer/models /tmp/models_dl
           TAG=$(gh release list --limit 100 --json tagName,publishedAt -q '[.[] | select(.tagName | startswith("zanatomy-male-"))] | sort_by(.publishedAt) | reverse | .[0].tagName')
           if [ -n "$TAG" ] && [ "$TAG" != "null" ]; then
-            gh release download "$TAG" -p '*.tar.gz' -D /tmp --clobber
-            for archive in /tmp/*.tar.gz; do
-              tar -xzf "$archive" -C src/main/assets/viewer/models
+            gh release download "$TAG" -p '*.tar.gz' -D /tmp/models_dl --clobber
+            for archive in /tmp/models_dl/*.tar.gz; do
+              [ -f "$archive" ] && tar -xzf "$archive" -C src/main/assets/viewer/models
             done
+            rm -rf /tmp/models_dl
           else
             echo "::warning::No zanatomy-male-* release asset found; building viewer shell without bundled GLBs."
           fi

@@ -423,11 +423,19 @@ export default function ZAnatomyScene({atlas,state,onSelect,onProgress,onError,f
 
   const disposeObjectDeep=(obj:T.Object3D)=>{
     const seenTex=new Set<T.Texture>();
+    const seenMat=new Set<T.Material>();
     obj.traverse((o:any)=>{
       const mesh=o as T.Mesh;
       if(mesh.geometry)mesh.geometry.dispose();
       const mats=Array.isArray(mesh.material)?mesh.material:(mesh.material?[mesh.material]:[]);
       mats.forEach((m:any)=>{
+        if(!m||seenMat.has(m))return;
+        seenMat.add(m);
+        if(m.userData?.__pbrHi&&!seenMat.has(m.userData.__pbrHi)){
+          seenMat.add(m.userData.__pbrHi);
+          if(typeof m.userData.__pbrHi.dispose==='function')m.userData.__pbrHi.dispose();
+          delete m.userData.__pbrHi;
+        }
         [m.map,m.normalMap,m.roughnessMap,m.metalnessMap,m.aoMap,m.emissiveMap].forEach((t:any)=>{if(t&&!seenTex.has(t)){seenTex.add(t);t.dispose();}});
         if(m.dispose)m.dispose();
       });
@@ -498,13 +506,13 @@ export default function ZAnatomyScene({atlas,state,onSelect,onProgress,onError,f
             pm.userData.__pbrHi=hiClone;
           }
         }
-        if(useHi)(entry.mesh as T.Mesh).material=pm.userData.__pbrHi;
+        if(useHi&&pm.userData.__pbrHi)(entry.mesh as T.Mesh).material=pm.userData.__pbrHi;
       }
       // Annotation pin rendering
       if(!annotationPinRef.current)annotationPinRef.current={};
       const pin=annotationPinRef.current[pid];
       if(pin){
-        const basePos=entry.homePos?entry.homePos.clone():entry.mesh.position.clone();
+        const basePos=entry.homePos?entry.homePos:entry.mesh.position;
         pin.mesh.position.copy(basePos);
         pin.mesh.visible=true;
         // Add label on click via hover (already handled by hover system)
@@ -516,12 +524,12 @@ export default function ZAnatomyScene({atlas,state,onSelect,onProgress,onError,f
         entry.mesh.position.copy(entry.homePos).addScaledVector(entry.dir,st.explode*0.75);
       }else{
         entry.mesh.position.copy(entry.homePos);
-        if(skullLift)entry.mesh.position.add(new T.Vector3(0,0.18,-0.10));
+        if(skullLift){entry.mesh.position.y+=0.18;entry.mesh.position.z-=0.10;}
         else if(chestOpen&&ribCapIds.has(pid)){
           const nm=entry.name??'';
           const sx=/\(left\)/i.test(nm)?0.14:/\(right\)/i.test(nm)?-0.14:0;
           const sy=/sternum|xiphoid|manubrium/i.test(nm)?0.18:0.04;
-          entry.mesh.position.add(new T.Vector3(sx,sy,0.12));
+          entry.mesh.position.x+=sx;entry.mesh.position.y+=sy;entry.mesh.position.z+=0.12;
         }
       }
     const isHeartView=visSet.has('cardiac')&&!visSet.has('skeletal')&&!visSet.has('digestive')&&!visSet.has('respiratory');
@@ -537,7 +545,7 @@ export default function ZAnatomyScene({atlas,state,onSelect,onProgress,onError,f
         const cb=entry.cachedBox;
         if(!cb.isEmpty())heartZRef.current={minZ:Math.min(heartZRef.current.minZ,cb.min.z),maxZ:Math.max(heartZRef.current.maxZ,cb.max.z)};
       }
-      if(entry.system==='brain'&&entry.mesh.visible){const bb=new T.Box3().setFromObject(entry.mesh);if(!bb.isEmpty())brainXRef.current={minX:Math.min(brainXRef.current.minX,bb.min.x),maxX:Math.max(brainXRef.current.maxX,bb.max.x)};}
+      if(entry.system==='brain'&&entry.mesh.visible&&entry.cachedBox&&!entry.cachedBox.isEmpty()){const bb=entry.cachedBox;brainXRef.current={minX:Math.min(brainXRef.current.minX,bb.min.x),maxX:Math.max(brainXRef.current.maxX,bb.max.x)};}
     });
     if(st.isolate&&!selBox.isEmpty()){
       applyView(st.view,selBox);
@@ -1220,7 +1228,10 @@ export default function ZAnatomyScene({atlas,state,onSelect,onProgress,onError,f
     renderer.localClippingEnabled=true;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
     renderer.setClearColor('#000000');
-    renderer.domElement.addEventListener('webglcontextlost',(ev)=>{ev.preventDefault();onErrorRef.current('WebGL context lost (GPU memory limit). Try reloading Female directly.');});
+    let contextLost=false;
+    let renderErrShown=false;
+    const onContextLost=(ev:Event)=>{ev.preventDefault();contextLost=true;onErrorRef.current('WebGL context lost (GPU memory limit). Try reloading Female directly.');};
+    renderer.domElement.addEventListener('webglcontextlost',onContextLost);
     renderer.outputColorSpace=T.SRGBColorSpace;
     renderer.toneMapping=T.ACESFilmicToneMapping;
     renderer.toneMappingExposure=0.98;
@@ -1232,15 +1243,21 @@ export default function ZAnatomyScene({atlas,state,onSelect,onProgress,onError,f
     const pmrem=new T.PMREMGenerator(renderer);
     const envScene=new T.Scene();
     envScene.background=new T.Color(0x0c0e12);
+    const envGeos:T.BufferGeometry[]=[];
+    const envMats:T.Material[]=[];
     const addPanel=(w:number,h:number,pos:[number,number,number],col:number)=>{
-      const p=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({color:col,side:T.DoubleSide}));
+      const g=new T.PlaneGeometry(w,h),m=new T.MeshBasicMaterial({color:col,side:T.DoubleSide});
+      envGeos.push(g);envMats.push(m);
+      const p=new T.Mesh(g,m);
       p.position.set(...pos);p.lookAt(0,0,0);envScene.add(p);
     };
     addPanel(6,6,[0,6,2],0xfff7ed);
     addPanel(5,8,[5,2,4],0xfff1e0);
     addPanel(5,8,[-5,1,3],0xdbeafe);
     addPanel(6,5,[0,2,-6],0xfef3c7);
-    scene.environment=pmrem.fromScene(envScene,0.04).texture;
+    const envRT=pmrem.fromScene(envScene,0.04);
+    scene.environment=envRT.texture;
+    envGeos.forEach(g=>g.dispose());envMats.forEach(m=>m.dispose());
     pmrem.dispose();
 
     scene.add(new T.HemisphereLight(0xfaf8f5,0x222938,0.85));
@@ -1480,6 +1497,7 @@ export default function ZAnatomyScene({atlas,state,onSelect,onProgress,onError,f
     let raf=0;
     let lastT=performance.now();
     const tick=(now:number=performance.now())=>{
+      if(contextLost)return;
       raf=requestAnimationFrame(tick);
       const dt=Math.min(0.05,Math.max(0.001,(now-lastT)*0.001));
       lastT=now;
@@ -1503,66 +1521,50 @@ export default function ZAnatomyScene({atlas,state,onSelect,onProgress,onError,f
         }
       }
       controls.update();
-      try{renderer.render(scene,camera);sliceCaps.render(renderer,camera,meshesRef.current.values());}catch(err){onErrorRef.current(`Render error: ${String(err)}`);}
+      try{renderer.render(scene,camera);sliceCaps.render(renderer,camera,meshesRef.current.values());}catch(err){if(!renderErrShown){renderErrShown=true;onErrorRef.current(`Render error: ${String(err)}`);}}
     };
     tick(lastT);
 
     ensureSystemsLoaded(stateRef.current.visible);
 
     return()=>{
+      contextLost=true;
       cancelAnimationFrame(raf);ro.disconnect();
+      renderer.domElement.removeEventListener('webglcontextlost',onContextLost);
       renderer.domElement.removeEventListener('pointerdown',onDown);
       renderer.domElement.removeEventListener('pointerup',onUp);
-      // Clean up measure geometries and materials
-      if(measureSphereARef.current){
-        root.remove(measureSphereARef.current);
-        if(measureSphereARef.current.geometry){measureSphereARef.current.geometry.dispose();}
-        if(measureSphereARef.current.material){disposeMat(measureSphereARef.current.material);}
-        measureSphereARef.current=null;
-      }
-      if(measureSphereBRef.current){
-        root.remove(measureSphereBRef.current);
-        if(measureSphereBRef.current.geometry){measureSphereBRef.current.geometry.dispose();}
-        if(measureSphereBRef.current.material){disposeMat(measureSphereBRef.current.material);}
-        measureSphereBRef.current=null;
-      }
-      if(measureLineRef.current){
-        root.remove(measureLineRef.current);
-        if(measureLineRef.current.geometry){measureLineRef.current.geometry.dispose();}
-        if(measureLineRef.current.material){disposeMat(measureLineRef.current.material);}
-        measureLineRef.current=null;
-      }
-      measurePointARef.current=null;
-      measurePointBRef.current=null;
-      // Skin GLB removal no longer needed (skin features removed)
+      thisMeasureRestart();
+      if(rootRef.current===root)rootRef.current=null;
+      disposeObjectDeep(root);
+      if(hiMatRef.current){hiMatRef.current.dispose();hiMatRef.current=null;}
+      systemMatsRef.current={};
+      envRT.dispose();
       binLoadingRef.current.clear();loadedSysRef.current.clear();loadingSysRef.current.clear();meshesRef.current.clear();
-      draco.dispose();sliceCaps.dispose();renderer.dispose();
+      controls.dispose();draco.dispose();sliceCaps.dispose();renderer.dispose();
     };
   },[atlas]);
 
   useEffect(()=>{
     if(!measureModeRef.current||lastClearSeqRef.current!==measureClearSeq){
-      // Clear measure markers and line
-      if(measureSphereARef.current){
-        rootRef.current?.remove(measureSphereARef.current);
-        if(measureSphereARef.current.geometry){measureSphereARef.current.geometry.dispose();}
-        if(measureSphereARef.current.material){disposeMat(measureSphereARef.current.material);}
-        measureSphereARef.current=null;
-      }
-      if(measureSphereBRef.current){
-        rootRef.current?.remove(measureSphereBRef.current);
-        if(measureSphereBRef.current.geometry){measureSphereBRef.current.geometry.dispose();}
-        if(measureSphereBRef.current.material){disposeMat(measureSphereBRef.current.material);}
-        measureSphereBRef.current=null;
-      }
-      if(measureLineRef.current){
-        rootRef.current?.remove(measureLineRef.current);
-        if(measureLineRef.current.geometry){measureLineRef.current.geometry.dispose();}
-        if(measureLineRef.current.material){disposeMat(measureLineRef.current.material);}
-        measureLineRef.current=null;
-      }
+      // Clear measure markers, lines, and overlays
+      const clearMesh=(ref:{current:T.Object3D|null})=>{
+        const obj=ref.current;if(!obj)return;
+        rootRef.current?.remove(obj);
+        const m=obj as T.Mesh;
+        if(m.geometry)m.geometry.dispose();
+        if(m.material)disposeMat(m.material);
+        ref.current=null;
+      };
+      clearMesh(measureSphereARef);
+      clearMesh(measureSphereBRef);
+      clearMesh(measureSphereCRef);
+      clearMesh(measureLineRef);
+      clearMesh(edgeLineRef);
+      measureExtraRef.current.forEach(obj=>{rootRef.current?.remove(obj);const m=obj as T.Mesh;if(m.geometry)m.geometry.dispose();if(m.material)disposeMat(m.material);});
+      measureExtraRef.current=[];
       measurePointARef.current=null;
       measurePointBRef.current=null;
+      measurePointCRef.current=null;
       lastClearSeqRef.current=measureClearSeq;
       onMeasureChangeRef.current?.(null);
     }
@@ -1646,7 +1648,7 @@ export default function ZAnatomyScene({atlas,state,onSelect,onProgress,onError,f
   const drawAngleArcs=()=>{
     const root=rootRef.current;
     if(!root)return;
-    if(measureLineRef.current){root.remove(measureLineRef.current);measureLineRef.current=null;}
+    if(measureLineRef.current){root.remove(measureLineRef.current);if(measureLineRef.current.geometry)measureLineRef.current.geometry.dispose();if(measureLineRef.current.material)disposeMat(measureLineRef.current.material);measureLineRef.current=null;}
     const A=measurePointARef.current,B=measurePointBRef.current,C=measurePointCRef.current;
     if(!A||!B||!C)return;
     const BA=new T.Vector3().subVectors(A,B);const BC=new T.Vector3().subVectors(C,B);

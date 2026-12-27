@@ -31,7 +31,7 @@ jobs:
           ASSETS_URL: ${{ vars.ANATOMIA_WEB_ASSETS_URL }}
         run: |
           if [ -n "$ASSETS_URL" ]; then
-            curl -fL "$ASSETS_URL" -o /tmp/web-assets.tar.gz
+            curl --proto '=https' --tlsv1.2 -fL "$ASSETS_URL" -o /tmp/web-assets.tar.gz
             tar -xzf /tmp/web-assets.tar.gz -C web-atlas/public
             rm -f /tmp/web-assets.tar.gz
           else

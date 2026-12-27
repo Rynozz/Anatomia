@@ -45,10 +45,10 @@ android {
         multiDexEnabled true
     }
 
-    def keystorePath = System.getenv("KEYSTORE_PATH")
-    def keystorePassword = System.getenv("KEYSTORE_PASSWORD")
-    def releaseKeyAlias = System.getenv("KEY_ALIAS")
-    def releaseKeyPassword = System.getenv("KEY_PASSWORD")
+    def keystorePath = System.getenv("KEYSTORE_PATH") ?: System.getenv("ANATOMIA_STORE_FILE")
+    def keystorePassword = System.getenv("KEYSTORE_PASSWORD") ?: System.getenv("ANATOMIA_STORE_PASSWORD")
+    def releaseKeyAlias = System.getenv("KEY_ALIAS") ?: System.getenv("ANATOMIA_KEY_ALIAS")
+    def releaseKeyPassword = System.getenv("KEY_PASSWORD") ?: System.getenv("ANATOMIA_KEY_PASSWORD")
     def hasReleaseSigning = keystorePath && file(keystorePath).exists() && keystorePassword && releaseKeyAlias && releaseKeyPassword
 
     signingConfigs {
