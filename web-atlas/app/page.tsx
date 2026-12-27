@@ -241,6 +241,22 @@ function SystemGlyph({id}:{id:SystemId}){
   }
 }
 
+type AtlasModelView='male'|'female';
+type SavedAtlasEntry={id:string;name:string;modelView?:AtlasModelView};
+const parseModelView=(val:unknown):AtlasModelView|undefined=>val==='female'?'female':val==='male'?'male':undefined;
+const sanitizeSavedEntries=(raw:unknown):SavedAtlasEntry[]=>{
+  if(!Array.isArray(raw))return[];
+  const out:SavedAtlasEntry[]=[];
+  for(const item of raw){
+    if(!item||typeof item!=='object')continue;
+    const rec=item as Record<string,unknown>;
+    if(typeof rec.id!=='string'||typeof rec.name!=='string')continue;
+    const mv=parseModelView(rec.modelView);
+    out.push(mv?{id:rec.id,name:rec.name,modelView:mv}:{id:rec.id,name:rec.name});
+  }
+  return out;
+};
+
 export default function Home(){
   const [screen,setScreen]=useState<Screen>('home');
   const [modelsOpen,setModelsOpen]=useState(false);
@@ -329,11 +345,11 @@ export default function Home(){
   const [activeRegion,setActiveRegion]=useState<string>('full');
   const [pendingAction,setPendingAction]=useState<PendingAction>(null);
 
-  const [recents,setRecents]=useState<{id:string;name:string;modelView?:Sex;sex?:Sex}[]>(()=>{
-    try{const v=JSON.parse(localStorage.getItem('atlas3d_recents')||'[]');return Array.isArray(v)?v:[];}catch{return[];}
+  const [recents,setRecents]=useState<SavedAtlasEntry[]>(()=>{
+    try{return sanitizeSavedEntries(JSON.parse(localStorage.getItem('atlas3d_recents')||'[]'));}catch{return[];}
   });
-  const [bookmarks,setBookmarks]=useState<{id:string;name:string;modelView?:Sex;sex?:Sex}[]>(()=>{
-    try{const v=JSON.parse(localStorage.getItem('atlas3d_bookmarks')||'[]');return Array.isArray(v)?v:[];}catch{return[];}
+  const [bookmarks,setBookmarks]=useState<SavedAtlasEntry[]>(()=>{
+    try{return sanitizeSavedEntries(JSON.parse(localStorage.getItem('atlas3d_bookmarks')||'[]'));}catch{return[];}
   });
 
   // Study Quiz state
@@ -386,7 +402,8 @@ export default function Home(){
 
   const pushRecent=(c:{id:string;name:string})=>{
     setRecents(prev=>{
-      const next=[{id:c.id,name:c.name,modelView:modelVariant},...prev.filter(x=>x.id!==c.id)].slice(0,12);
+      const mv=parseModelView(modelVariant);
+      const next=sanitizeSavedEntries([{id:String(c.id),name:String(c.name),modelView:mv},...prev.filter(x=>x.id!==c.id)]).slice(0,12);
       try{localStorage.setItem('atlas3d_recents',JSON.stringify(next));}catch{}
       return next;
     });
@@ -395,7 +412,8 @@ export default function Home(){
   const toggleBookmark=(c:Concept)=>{
     setBookmarks(prev=>{
       const exists=prev.some(x=>x.id===c.id);
-      const next=exists?prev.filter(x=>x.id!==c.id):[{id:c.id,name:c.name,sex:modelVariant,modelView:modelVariant},...prev];
+      const mv=parseModelView(modelVariant);
+      const next=sanitizeSavedEntries(exists?prev.filter(x=>x.id!==c.id):[{id:String(c.id),name:String(c.name),modelView:mv},...prev]);
       try{localStorage.setItem('atlas3d_bookmarks',JSON.stringify(next));}catch{}
       return next;
     });
@@ -1587,7 +1605,7 @@ export default function Home(){
           <div className="search-wrap">
             {bookmarks.length===0&&<p className="empty-note">No bookmarked structures yet. Tap any structure in the 3D viewer and press Bookmark.</p>}
             {bookmarks.map(b=>{
-              const bSex=b.modelView??b.sex??modelVariant;
+              const bSex=b.modelView??modelVariant;
               return(
               <button
                 key={`${bSex}-${b.id}`}
