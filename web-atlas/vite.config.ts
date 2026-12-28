@@ -11,5 +11,15 @@ export default defineConfig({
   resolve: {alias: {'@': path('./')}},
   css: {postcss: {plugins: [tailwindcss()]}},
   server: {watch: {usePolling: true}},
-  build: {outDir: path('./dist'), emptyOutDir: true}
+  build: {
+    outDir: path('./dist'),
+    emptyOutDir: true,
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes('/node_modules/three/')) return 'three';
+        },
+      },
+    },
+  }
 });
