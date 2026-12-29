@@ -1,3 +1,43 @@
+<div align="center">
+
+<img src="web-atlas/public/anatomia-logo.png" alt="Anatomia logo" width="110" />
+
+<h1>Anatomia</h1>
+
+<p>
+  Offline-first clinical 3D human anatomy atlas built with Three.js, React 19, Vite, and a hardware-accelerated Android WebView shell.
+  <br />
+  Explore 14 male &amp; female anatomical systems with multi-layer peeling, cross-section slicing, and real-time joint motion — free and offline.
+</p>
+
+<p>
+  <img src="https://img.shields.io/badge/Three.js%20%2B%20React%2019-14191f?style=for-the-badge&logo=react&logoColor=2dd4bf" alt="Three.js + React 19" />
+  <img src="https://img.shields.io/badge/Android%20%C2%B7%20Web%20PWA%20%C2%B7%20iOS%20(Soon)-14191f?style=for-the-badge&logo=android&logoColor=2dd4bf" alt="Platforms" />
+  <img src="https://img.shields.io/badge/100%25%20Offline-0f766e?style=for-the-badge" alt="100% Offline" />
+  <img src="https://img.shields.io/badge/version-1.5.1-2dd4bf?style=for-the-badge&labelColor=14191f" alt="Version 1.5.1" />
+</p>
+
+<p>
+  <a href="https://rynozz.github.io/Anatomia/">
+    <img src="https://img.shields.io/badge/OPEN%20LIVE%20WEB%20ATLAS-2dd4bf?style=for-the-badge&labelColor=2dd4bf&color=0d9488&logo=googlechrome&logoColor=white" alt="Open Live Web Atlas" />
+  </a>
+</p>
+
+<p>
+  <a href="https://github.com/Rynozz/Anatomia/releases/tag/v1.5.1">Download APK (v1.5.1)</a> ·
+  <a href="https://rynozz.github.io/Anatomia/">Web / PWA</a> ·
+  <a href="docs/ARCHITECTURE.md">Architecture</a> ·
+  <a href="CHANGELOG.md">Changelog</a>
+</p>
+
+<br />
+
+<img src="web-atlas/public/videos/anatomia-showcase-poster.jpg" alt="Anatomia 3D Showcase" width="880" />
+
+</div>
+
+---
+
 # Anatomia
 
 Offline-first clinical 3D human anatomy atlas built with **Three.js**, **React 19**, **Vite**, and a hardware-accelerated **Android WebView** shell.
