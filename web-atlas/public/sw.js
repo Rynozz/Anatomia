@@ -1,4 +1,4 @@
-const CACHE_NAME = 'anatomia-v1.5.1';
+const CACHE_NAME = 'anatomia-v1.5.1b';
 const CORE_ASSETS = [
   './',
   './index.html',

@@ -1773,7 +1773,7 @@ export default function Home(){
                 controls
                 playsInline
                 preload="metadata"
-                poster={`${import.meta.env.BASE_URL}videos/anatomia-showcase-poster.jpg`}
+                poster={`${import.meta.env.BASE_URL}videos/anatomia-showcase-poster.jpg?v=151b`}
                 src={`${import.meta.env.BASE_URL}videos/anatomia-showcase.mp4`}
               />
             </div>
