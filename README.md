@@ -32,7 +32,9 @@
 
 <br />
 
-<img src="web-atlas/public/videos/anatomia-showcase-poster.jpg" alt="Anatomia 3D Showcase" width="880" />
+<a href="https://rynozz.github.io/Anatomia/">
+  <img src="web-atlas/public/videos/anatomia-showcase-preview.gif" alt="Anatomia 4K Showcase Video" width="380" />
+</a>
 
 </div>
 
