@@ -33,7 +33,7 @@
 <br />
 
 <a href="https://rynozz.github.io/Anatomia/">
-  <img src="web-atlas/public/videos/anatomia-showcase-preview.gif" alt="Anatomia 4K Showcase Video" width="380" />
+  <img src="web-atlas/public/videos/anatomia-showcase-preview.gif" alt="Anatomia v1.5.1 45s Showcase Video" width="380" />
 </a>
 
 </div>
