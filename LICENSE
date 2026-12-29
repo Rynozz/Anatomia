@@ -1,0 +1,16 @@
+Anatomia — Proprietary License
+Copyright (c) 2026 Rynozz. All rights reserved.
+
+The source code, user interface, shaders, scripts, branding, and original
+software components of Anatomia are the proprietary property of Rynozz.
+No permission is granted to copy, modify, redistribute, sublicense, or sell
+this software or any portion thereof without prior written consent from Rynozz.
+
+Third-Party Anatomical Assets:
+This application bundles 3D anatomical assets that remain subject to their
+respective open licenses:
+- Z-Anatomy 3D models: Licensed under CC BY-SA 4.0 (see ATTRIBUTION.md).
+- HuBMAP HRA reference organ meshes: Licensed under CC BY 4.0 (see ATTRIBUTION.md).
+
+Nothing in this notice restricts the rights granted under those third-party
+asset licenses.
