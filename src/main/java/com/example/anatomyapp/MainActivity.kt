@@ -27,6 +27,7 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var webView: WebView
     private var tts: TextToSpeech? = null
+    private var appUpdater: AppUpdater? = null
 
     inner class TtsBridge {
         @JavascriptInterface
@@ -159,6 +160,8 @@ class MainActivity : AppCompatActivity() {
                 cacheMode = WebSettings.LOAD_DEFAULT
             }
             addJavascriptInterface(TtsBridge(), "AndroidTTS")
+            appUpdater = AppUpdater(this@MainActivity, this)
+            addJavascriptInterface(appUpdater!!, "AnatomiaUpdater")
             webViewClient = object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                     val uri = request.url
@@ -230,6 +233,8 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() { super.onResume(); webView.onResume() }
     override fun onPause() { tts?.stop(); webView.onPause(); super.onPause() }
     override fun onDestroy() {
+        appUpdater?.shutdown()
+        appUpdater = null
         customViewCleanup?.invoke()
         customViewCleanup = null
         tts?.stop()

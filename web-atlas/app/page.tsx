@@ -263,6 +263,18 @@ export default function Home(){
   const [quizOpen,setQuizOpen]=useState(false);
   const [aboutOpen,setAboutOpen]=useState(false);
   const [showcaseOpen,setShowcaseOpen]=useState(false);
+  const [hasNativeUpdater,setHasNativeUpdater]=useState(false);
+  const [installedVersion,setInstalledVersion]=useState('1.5.1');
+  const [updateChecking,setUpdateChecking]=useState(false);
+  const [updateCheckError,setUpdateCheckError]=useState<string|null>(null);
+  const [updateInfo,setUpdateInfo]=useState<{
+    ok:boolean;currentVersion:string;latestVersion?:string;updateAvailable:boolean;
+    releaseNotes?:string;apkUrl?:string;apkName?:string;apkSize?:number;htmlUrl?:string;error?:string;
+  }|null>(null);
+  const [updateProgress,setUpdateProgress]=useState<{
+    percent:number;downloadedBytes:number;totalBytes:number;
+    status:'idle'|'downloading'|'ready'|'permission_needed'|'error';message?:string;
+  }>({percent:0,downloadedBytes:0,totalBytes:0,status:'idle'});
   const [openPopover,setOpenPopover]=useState<'orbit'|'slice'|'layers'|'cross-section'|'presets'|'annotation'|null>(null);
   const [measureMode,setMeasureMode]=useState(false);
   const [measureDistance,setMeasureDistance]=useState<number|null>(null);
@@ -389,6 +401,72 @@ export default function Home(){
       .catch((e:any)=>{if(e?.name!=='AbortError')setError(e?.message??'Failed to load manifest');});
     return()=>abort.abort();
   },[modelVariant,language]);
+
+  useEffect(()=>{
+    const win=window as any;
+    const bridge=win.AnatomiaUpdater;
+    if(!bridge)return;
+    setHasNativeUpdater(true);
+    try{
+      const ver=bridge.getCurrentVersion?.();
+      if(typeof ver==='string'&&ver.trim())setInstalledVersion(ver.trim());
+    }catch{}
+    win.__onAnatomiaUpdateCheck=(raw:any)=>{
+      setUpdateChecking(false);
+      try{
+        const res=typeof raw==='string'?JSON.parse(raw):raw;
+        if(res&&res.ok){
+          setUpdateCheckError(null);
+          if(typeof res.currentVersion==='string'&&res.currentVersion.trim())setInstalledVersion(res.currentVersion.trim());
+          setUpdateInfo(res);
+        }else{
+          setUpdateInfo(prev=>prev&&prev.updateAvailable?prev:null);
+          setUpdateCheckError(res?.error||'Unable to check for updates');
+        }
+      }catch{}
+    };
+    win.__onAnatomiaUpdateProgress=(raw:any)=>{
+      try{
+        const p=typeof raw==='string'?JSON.parse(raw):raw;
+        if(!p)return;
+        setUpdateProgress({
+          percent:typeof p.percent==='number'?p.percent:0,
+          downloadedBytes:typeof p.downloadedBytes==='number'?p.downloadedBytes:0,
+          totalBytes:typeof p.totalBytes==='number'?p.totalBytes:0,
+          status:p.status||'downloading',
+          message:typeof p.message==='string'?p.message:undefined,
+        });
+      }catch{}
+    };
+    try{bridge.checkForUpdate?.();}catch{}
+    return()=>{
+      if(win.__onAnatomiaUpdateCheck)delete win.__onAnatomiaUpdateCheck;
+      if(win.__onAnatomiaUpdateProgress)delete win.__onAnatomiaUpdateProgress;
+    };
+  },[]);
+
+  const formatMb=(bytes?:number)=>bytes&&bytes>0?`${(bytes/(1024*1024)).toFixed(1)} MB`:'';
+  const formatVer=(v?:string)=>{if(!v)return'';const s=v.trim();return s.startsWith('v')||s.startsWith('V')?s:`v${s}`;};
+  const manualCheckForUpdate=()=>{
+    const bridge=(window as any).AnatomiaUpdater;
+    if(!bridge)return;
+    setUpdateChecking(true);
+    setUpdateCheckError(null);
+    try{bridge.checkForUpdate?.();}catch{setUpdateChecking(false);}
+  };
+  const handleDownloadAndInstall=()=>{
+    const bridge=(window as any).AnatomiaUpdater;
+    if(!bridge||!updateInfo?.apkUrl||!updateInfo?.apkName)return;
+    setUpdateProgress({percent:0,downloadedBytes:0,totalBytes:updateInfo.apkSize||0,status:'downloading'});
+    try{bridge.downloadAndInstall?.(updateInfo.apkUrl,updateInfo.apkName);}catch{
+      setUpdateProgress({percent:0,downloadedBytes:0,totalBytes:0,status:'error',message:'Failed to start download'});
+    }
+  };
+  const handleInstallPending=()=>{
+    const bridge=(window as any).AnatomiaUpdater;
+    if(!bridge)return;
+    try{bridge.installPendingUpdate?.();}catch{}
+  };
 
   const parts=useMemo(()=>new Map(atlas?.parts.map(p=>[p.id,p])),[atlas]);
   const counts=useMemo(()=>Object.fromEntries(SYSTEMS.map(s=>[s.id,atlas?.parts.filter(p=>p.system===s.id).length??0])),[atlas]);
@@ -944,7 +1022,7 @@ export default function Home(){
           <header className="hub-topbar">
             <div className="hub-top-left">
               <button className="icon-btn" aria-label="Search" onClick={()=>setSearchOpen(true)}><Search size={20}/></button>
-              <button className="icon-btn" aria-label="About Anatomia" onClick={()=>setAboutOpen(true)}><HelpCircle size={20}/></button>
+              <button className="icon-btn about-update-btn-wrap" aria-label="About Anatomia" onClick={()=>setAboutOpen(true)}><HelpCircle size={20}/>{hasNativeUpdater&&updateInfo?.updateAvailable&&<span className="update-dot" aria-label="Update available"/>}</button>
             </div>
             <button className="avatar-badge" aria-label="About Anatomia" onClick={()=>setAboutOpen(true)}>
               <img src={`${import.meta.env.BASE_URL}anatomia-logo.png`} alt="Anatomia" width="42" height="42" className="avatar-logo-img"/>
@@ -1022,7 +1100,7 @@ export default function Home(){
             </div>
             <div className="viewer-top-right">{undoStack.length>0&&<button className="glass-pill" onClick={undo}>Undo</button>}{hiddenIds.length>0&&<button className="glass-pill teal-text" onClick={showHidden}>Show Hidden ({hiddenIds.length})</button>}
               <button className="glass-pill" onClick={()=>setSearchOpen(true)}><Search size={17}/><span>Search</span></button>
-              <button className="glass-icon" onClick={()=>setAboutOpen(true)} aria-label="Info"><Info size={17}/></button>
+              <button className="glass-icon about-update-btn-wrap" onClick={()=>setAboutOpen(true)} aria-label="Info"><Info size={17}/>{hasNativeUpdater&&updateInfo?.updateAvailable&&<span className="update-dot" aria-label="Update available"/>}</button>
             </div>
           </div>
 
@@ -1718,9 +1796,58 @@ export default function Home(){
               <div>
                 <h3 style={{margin:0,fontSize:'20px',fontWeight:700,color:'#F8FAFC'}}>Anatomia</h3>
                 <div style={{fontSize:'12px',color:'#94A3B8',marginTop:2}}>Clinical 3D Human Anatomy</div>
-                <span className="about-ver-pill">APK v1.5.1 · Offline</span>
+                <span className="about-ver-pill">APK {formatVer(installedVersion)} · Offline</span>
               </div>
             </div>
+            {hasNativeUpdater&&updateInfo?.updateAvailable&&(
+              <div className="about-card about-update-card">
+                <div className="about-update-head">
+                  <strong>Update Available</strong>
+                  {!!updateInfo.apkSize&&<span className="about-update-size">{formatMb(updateInfo.apkSize)}</span>}
+                </div>
+                <div className="about-update-vers">
+                  <span>{formatVer(installedVersion)}</span>
+                  <span style={{color:'#64748B'}}>→</span>
+                  <span className="new-ver">{formatVer(updateInfo.latestVersion)}</span>
+                </div>
+                {updateInfo.releaseNotes&&(
+                  <p className="about-update-notes">
+                    {updateInfo.releaseNotes.length>320?`${updateInfo.releaseNotes.slice(0,320)}…`:updateInfo.releaseNotes}
+                  </p>
+                )}
+                {updateProgress.status==='downloading'&&(
+                  <div className="about-progress-wrap">
+                    <div className="about-progress-meta">
+                      <span>Downloading update… {updateProgress.percent}%</span>
+                      <span>
+                        {formatMb(updateProgress.downloadedBytes)}
+                        {updateProgress.totalBytes>0?` / ${formatMb(updateProgress.totalBytes)}`:''}
+                      </span>
+                    </div>
+                    <div className="about-progress-track">
+                      <div className="about-progress-fill" style={{width:`${updateProgress.percent}%`}}/>
+                    </div>
+                  </div>
+                )}
+                {updateProgress.status==='permission_needed'&&(
+                  <p className="about-update-status">Allow &ldquo;Install unknown apps&rdquo; for Anatomia in Settings, then tap Install Update.</p>
+                )}
+                {updateProgress.status==='error'&&updateProgress.message&&(
+                  <p className="about-update-error">{updateProgress.message}</p>
+                )}
+                {updateProgress.status==='downloading'?(
+                  <button type="button" className="about-update-btn" disabled>Downloading {updateProgress.percent}%…</button>
+                ):updateProgress.status==='permission_needed'?(
+                  <button type="button" className="about-update-btn amber" onClick={handleInstallPending}>Allow Installs / Install Update</button>
+                ):updateProgress.status==='ready'?(
+                  <button type="button" className="about-update-btn" onClick={handleInstallPending}>Install Update</button>
+                ):(
+                  <button type="button" className="about-update-btn" onClick={handleDownloadAndInstall}>
+                    {updateProgress.status==='error'?'Retry Download':'Download & Install'}
+                  </button>
+                )}
+              </div>
+            )}
             <div className="about-stats-grid">
               <div className="about-stat"><strong>2,913+</strong><span>3D Structures</span></div>
               <div className="about-stat"><strong>14 Systems</strong><span>Male &amp; Female</span></div>
@@ -1736,9 +1863,29 @@ export default function Home(){
               <p>Designed and engineered by <span className="teal-text" style={{fontWeight:600}}>Rohan Dey</span> using Three.js, React, Z-Anatomy, and native Android WebView + TextToSpeech.</p>
             </div>
             <div className="about-card">
-              <strong>Direct APK Updates</strong>
-              <p className="muted">Download the latest builds and release notes directly from the official repository.</p>
-              <a className="about-update-btn" href="https://github.com/Rynozz/Anatomia/releases" target="_blank" rel="noopener noreferrer">Check for Updates ↗</a>
+              {hasNativeUpdater?(
+                <>
+                  <div className="about-uptodate-row">
+                    <strong style={{margin:0}}>App Updates</strong>
+                    {updateInfo&&!updateInfo.updateAvailable&&<span className="about-uptodate-pill">Up to date</span>}
+                  </div>
+                  <p className="muted" style={{marginTop:6}}>
+                    {updateInfo?.updateAvailable
+                      ?`New release ${formatVer(updateInfo.latestVersion)} is ready above.`
+                      :`Installed version ${formatVer(installedVersion)}. Updates download directly from GitHub Releases.`}
+                  </p>
+                  {updateCheckError&&<p className="about-update-error">{updateCheckError}</p>}
+                  <button type="button" className="about-update-btn secondary" disabled={updateChecking} onClick={manualCheckForUpdate}>
+                    {updateChecking?'Checking…':'Check for updates'}
+                  </button>
+                </>
+              ):(
+                <>
+                  <strong>Direct APK Updates</strong>
+                  <p className="muted">Download the latest builds and release notes directly from the official repository.</p>
+                  <a className="about-update-btn" href="https://github.com/Rynozz/Anatomia/releases" target="_blank" rel="noopener noreferrer">Check for Updates ↗</a>
+                </>
+              )}
             </div>
             <div className="about-card">
               <strong>Touch Controls</strong>
