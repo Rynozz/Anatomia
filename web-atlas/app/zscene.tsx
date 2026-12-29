@@ -400,13 +400,18 @@ export default function ZAnatomyScene({atlas,state,onSelect,onProgress,onError,f
     const asp=Math.max(cam.aspect||0.5,0.45);
     const horiz=view==='side'?s.z:(view==='three-quarter'?Math.hypot(s.x,s.z)*0.72:s.x);
     const half=Math.max(s.y*0.5,horiz*0.5/asp);
+    const maxDim=Math.max(s.x,s.y,s.z);
     let shiftFrac=0;
-    if(quizModeRef.current&&targetBox){zoomMult=Math.max(zoomMult,1.85);shiftFrac=0.34;}
+    if(quizModeRef.current&&targetBox){zoomMult=Math.max(zoomMult,maxDim<0.06?1.3:1.45);shiftFrac=0.30;}
     else if(jointRef.current&&targetBox){zoomMult=Math.max(zoomMult,1.82);shiftFrac=0.35;}
     else if(stateRef.current.isolate&&targetBox){zoomMult=Math.max(zoomMult,1.5);shiftFrac=0.24;}
     else if(targetBox){c.y-=Math.max(s.y*0.06,0.01);}
     const fitDist=(half/Math.tan((cam.fov*Math.PI)/360))*1.28*zoomMult;
-    const dist=Math.max(fitDist,Math.max(s.x,s.y,s.z)*1.15*zoomMult,0.03);
+    const minFloor=(quizModeRef.current&&targetBox)?0.004:0.03;
+    const dist=Math.max(fitDist,maxDim*1.15*zoomMult,minFloor);
+    const nextNear=(quizModeRef.current&&targetBox)?Math.min(0.004,Math.max(0.0005,dist*0.1)):0.004;
+    if(Math.abs(cam.near-nextNear)>1e-5){cam.near=nextNear;cam.updateProjectionMatrix();}
+    ctrl.minDistance=(quizModeRef.current&&targetBox)?Math.min(0.02,Math.max(0.002,dist*0.4)):0.02;
     if(shiftFrac>0){const halfVisH=dist*Math.tan((cam.fov*Math.PI)/360);c.y-=halfVisH*shiftFrac;}
     const goalPos=new T.Vector3();
     if(view==='back')goalPos.set(c.x,c.y,c.z-dist);

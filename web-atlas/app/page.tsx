@@ -709,6 +709,7 @@ export default function Home(){
     if(!isFemale&&p.femaleOnly)return false;
     if(p.system==='muscular'&&/(palmar aponeurosis|fascia.*hand|hand.*fascia|palmar fascia|dorsal.*fascia.*hand|dorsal.*aponeurosis|fibrous sheath|synovial sheath|tendon sheath|digital sheath|orbital septum|superior tarsus|inferior tarsus|tarsal plate|palpebral.*ligament)/i.test(p.name))return false;
     if(p.system==='cardiac'&&/fourth ventricle|third ventricle|lateral ventricle|cerebral aqueduct|choroid plexus|tela choroidea|auricularis/i.test(p.name))return false;
+    if(/\b(parathyroid|pineal|pituitary|hypophysis|carotid body|paraganglion|ganglion|lymph node|sesamoid|malleus|incus|stapes|lacrimal gland|sublingual gland)\b/i.test(p.name))return false;
     return true;
   };
 
@@ -1355,7 +1356,7 @@ export default function Home(){
             </div>
           )}
 
-          {!details&&(()=>{const cuts:SystemId[]=['respiratory','digestive','urinary','cardiac','brain','reproductive','endocrine'];const n=cuts.filter(c=>state.visible.includes(c)).length;return !state.visible.includes('skeletal')&&!state.visible.includes('muscular')&&!state.visible.includes('connective')&&(n===1||['heart','brain','lungs','kidney','liver','stomach','pancreas'].includes(activeRegion));})()&&(<div className='layer-stepper'><button className={`layer-step-btn ${heartCut?'active':''}`} aria-label='Cut Organ' title='Cut Organ' onClick={()=>setHeartCut(c=>!c)}><Scissors size={15}/></button></div>)}
+          {!details&&!quizOpen&&(()=>{const cuts:SystemId[]=['respiratory','digestive','urinary','cardiac','brain','reproductive','endocrine'];const n=cuts.filter(c=>state.visible.includes(c)).length;return !state.visible.includes('skeletal')&&!state.visible.includes('muscular')&&!state.visible.includes('connective')&&(n===1||['heart','brain','lungs','kidney','liver','stomach','pancreas'].includes(activeRegion));})()&&(<div className='layer-stepper'><button className={`layer-step-btn ${heartCut?'active':''}`} aria-label='Cut Organ' title='Cut Organ' onClick={()=>setHeartCut(c=>!c)}><Scissors size={15}/></button></div>)}
           {!details&&layerSystem&&state.visible.includes(layerSystem)&&(
             <LayerCapsule system={layerSystem} level={levelOf(layerSystem)} x={capsuleX}
               onLevel={n=>setLevel(layerSystem,n)} hiddenCount={hiddenIds.length} onShowHidden={showHidden}/>
