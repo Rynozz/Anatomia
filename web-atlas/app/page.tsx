@@ -1176,13 +1176,25 @@ export default function Home(){
                           type="button"
                           className="glass-pill"
                           onClick={()=>{
-                            setSystemOpacities(prev=>({
-                              ...prev,
-                              skeletal:0.25,
-                              arterial:1,
-                              venous:1,
-                              muscular:0,
+                            setState(s=>({
+                              ...s,
+                              visible:[...new Set<SystemId>([...s.visible,'skeletal','arterial','venous'])],
                             }));
+                            setSystemOpacities(prev=>{
+                              const next:Partial<Record<SystemId,number>>={
+                                ...prev,
+                                skeletal:0.25,
+                                arterial:1,
+                                venous:1,
+                                muscular:0,
+                              };
+                              const persisted:Partial<Record<SystemId,number>>={};
+                              for(const [k,val] of Object.entries(next)){
+                                if(typeof val==='number'&&val>0.02)persisted[k as SystemId]=val;
+                              }
+                              try{localStorage.setItem('atlas3d_opacities',JSON.stringify(persisted));}catch{}
+                              return next;
+                            });
                           }}
                         >Radiology</button>
                       </div>
@@ -1203,34 +1215,48 @@ export default function Home(){
                       <div className="popover-section">
                         <label>System Opacities</label>
                         <div className="opacity-grid-mini">
-                          {SYSTEMS.filter(sys=>!(atlas&&'systems' in atlas)||atlas.systems.some(s=>s.id===sys.id)).map(sys=>{
-                            const val=systemOpacities[sys.id]??1;
-                            return(
-                              <div key={sys.id} className="opacity-row-mini">
-                                <span className="opacity-sys-mini">{sys.name}</span>
-                                <input
-                                  type="range"
-                                  min={0}
-                                  max={1}
-                                  step={0.05}
-                                  value={val}
-                                  className="teal-slider opacity-slider-mini"
-                                  onChange={e=>{
-                                    const v=Number(e.target.value);
-                                    setSystemOpacities(o=>{
-                                      const next={...o};
-                                      // Never persist a 0/negative opacity: a stale 0 would hide
-                                      // that system permanently (across reloads) instead of resetting it.
-                                      if(v<=0.02){delete next[sys.id];}else{next[sys.id]=v;}
-                                      try{localStorage.setItem('atlas3d_opacities',JSON.stringify(next));}catch{}
-                                      return next;
-                                    });
-                                  }}
-                                />
-                                <span className="opacity-val-mini">{Math.round(val*100)}%</span>
-                              </div>
+                          {(()=>{
+                            const available=SYSTEMS.filter(sys=>!(atlas&&'systems' in atlas)||atlas.systems.some(s=>s.id===sys.id));
+                            const active=available.filter(sys=>
+                              state.visible.includes(sys.id)||
+                              (sys.id==='integumentary'&&modelVariant==='female'&&state.visible.includes('muscular'))
                             );
-                          })}
+                            if(active.length===0){
+                              return <span className="opacity-sys-mini">No visible systems</span>;
+                            }
+                            return active.map(sys=>{
+                              const val=systemOpacities[sys.id]??1;
+                              return(
+                                <div key={sys.id} className="opacity-row-mini">
+                                  <span className="opacity-sys-mini">{sys.name}</span>
+                                  <input
+                                    type="range"
+                                    min={0}
+                                    max={1}
+                                    step={0.05}
+                                    value={val}
+                                    className="teal-slider opacity-slider-mini"
+                                    onChange={e=>{
+                                      const v=Number(e.target.value);
+                                      setSystemOpacities(o=>{
+                                        const next={...o};
+                                        if(v>=0.995){delete next[sys.id];}else{next[sys.id]=v;}
+                                        // Never persist a 0/near-0 opacity: a stale 0 would hide
+                                        // that system permanently across reloads instead of resetting it.
+                                        const persisted:Partial<Record<SystemId,number>>={};
+                                        for(const [k,pv] of Object.entries(next)){
+                                          if(typeof pv==='number'&&pv>0.02)persisted[k as SystemId]=pv;
+                                        }
+                                        try{localStorage.setItem('atlas3d_opacities',JSON.stringify(persisted));}catch{}
+                                        return next;
+                                      });
+                                    }}
+                                  />
+                                  <span className="opacity-val-mini">{Math.round(val*100)}%</span>
+                                </div>
+                              );
+                            });
+                          })()}
                           {Object.keys(systemOpacities).length>0&&<button className="opacity-reset-btn" onClick={()=>{setSystemOpacities({});try{localStorage.setItem('atlas3d_opacities','{}');}catch{}}}>Reset all</button>}
                         </div>
                       </div>

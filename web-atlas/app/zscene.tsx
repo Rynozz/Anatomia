@@ -448,12 +448,33 @@ export default function ZAnatomyScene({atlas,state,onSelect,onProgress,onError,f
   };
 
 
+  const applySystemOpacities=()=>{
+    const ops=systemOpacitiesRef.current;
+    (Object.entries(systemMatsRef.current) as [SystemId,T.MeshStandardMaterial[]|undefined][]).forEach(([sysId,mats])=>{
+      if(!mats)return;
+      const op=Math.min(1,Math.max(0,ops?.[sysId]??1));
+      mats.forEach(m=>{
+        const baseOp=typeof m.userData.baseOpacity==='number'?m.userData.baseOpacity:1;
+        const baseTr=Boolean(m.userData.baseTransparent);
+        const baseDW=m.userData.baseDepthWrite!==undefined?Boolean(m.userData.baseDepthWrite):true;
+        const nextTr=op<0.99?true:baseTr;
+        const nextDW=op>=0.95?baseDW:false;
+        const changed=m.transparent!==nextTr||m.depthWrite!==nextDW;
+        m.transparent=nextTr;
+        m.depthWrite=nextDW;
+        m.opacity=op<0.99?(op<=0.001?0:baseOp*op):baseOp;
+        if(changed)m.needsUpdate=true;
+      });
+    });
+  };
+
   const syncVisuals=()=>{
     const st=stateRef.current;
     const selSet=new Set(st.selected);
     const visSet=new Set(st.visible);
     const hiddenSet=new Set(hiddenRef.current),fadedSet=new Set(fadedRef.current);
     const levels=levelsRef.current;
+    applySystemOpacities();
 
     const hasGlbSkin=false;
     const hi=hiMatRef.current;
@@ -490,7 +511,9 @@ export default function ZAnatomyScene({atlas,state,onSelect,onProgress,onError,f
       const isProcBreast=entry.system==='integumentary'&&!!entry.isBreastPart;
       // Show internal Female breast/mammary anatomy when chest musculature or integumentary is active (no opaque skin shell)
       const showProcBreast=isProcBreast&&femaleRef.current&&(visSet.has('integumentary')||visSet.has('muscular'));
-      entry.mesh.visible=!isMalePart&&!isFemaleOnly&&!isMaleOnly&&!isHid&&!hideSinus&&!isStrayVentricle&&layerOk&&(fSet?(fSet.has(pid)||isSel):(st.isolate?isSel:(visSet.has(entry.system)||isFemConnLig||showProcBreast||isSel)));
+      const sysOp=Math.min(1,Math.max(0,systemOpacitiesRef.current?.[entry.system as SystemId]??1));
+      const opVisible=isSel||st.isolate||sysOp>0.001;
+      entry.mesh.visible=opVisible&&!isMalePart&&!isFemaleOnly&&!isMaleOnly&&!isHid&&!hideSinus&&!isStrayVentricle&&layerOk&&(fSet?(fSet.has(pid)||isSel):(st.isolate?isSel:(visSet.has(entry.system)||isFemConnLig||showProcBreast||isSel)));
       if(entry.mesh.visible)__visCnt++;
       const useHi=isSel&&hi&&!quizModeRef.current&&!st.isolate;
       entry.mesh.material=useHi?hi:((!st.isolate&&(fadedSet.has(pid)||(fadeRef.current&&selSet.size>0)))?entryFadeMat:entry.baseMat);
@@ -893,14 +916,29 @@ export default function ZAnatomyScene({atlas,state,onSelect,onProgress,onError,f
           // Three.js transparency simulation inspired by CA's MBOIT pipeline.
           // CA uses moment-based OIT with R16Float/RGBA16Float textures and Cholesky-resolved transmittance;
           // Three.js uses opacity threshold for depthWrite control per CA_RENDER_ORDER priorities.
-          if(curOp<0.95){m.transparent=true;m.opacity=Math.max(0.02,m.opacity*curOp);m.depthWrite=false;}else{m.depthWrite=true;}
+          const nextTr=curOp<0.99?true:Boolean(m.userData.baseTransparent);
+          const nextDW=curOp>=0.95?Boolean(m.userData.baseDepthWrite):false;
+          const changed=m.transparent!==nextTr||m.depthWrite!==nextDW;
+          m.transparent=nextTr;
+          m.depthWrite=nextDW;
+          m.opacity=curOp<0.99?(curOp<=0.001?0:m.userData.baseOpacity*curOp):m.userData.baseOpacity;
+          if(changed)m.needsUpdate=true;
           if(isFittedFemale&&(sys.id==='skeletal'||sys.id==='muscular')){m.polygonOffset=true;m.polygonOffsetFactor=sys.id==='skeletal'?2:-1;m.polygonOffsetUnits=sys.id==='skeletal'?2:-1;}
         });
         systemMatsRef.current[sys.id]=regMats;
         if(sys.id==='nervous'&&eyeMats){
           const eList=Object.values(eyeMats);
           const sensOp=systemOpacitiesRef.current?.['sensory']??1;
-          eList.forEach(m=>{m.userData.baseOpacity=m.opacity;m.userData.baseTransparent=m.transparent;m.userData.baseDepthWrite=m.depthWrite;if(sensOp<0.99){m.transparent=true;m.opacity=Math.max(0.02,m.opacity*sensOp);m.depthWrite=false;}});
+          eList.forEach(m=>{
+            m.userData.baseOpacity=m.opacity;m.userData.baseTransparent=m.transparent;m.userData.baseDepthWrite=m.depthWrite;
+            const nextTr=sensOp<0.99?true:Boolean(m.userData.baseTransparent);
+            const nextDW=sensOp>=0.95?Boolean(m.userData.baseDepthWrite):false;
+            const changed=m.transparent!==nextTr||m.depthWrite!==nextDW;
+            m.transparent=nextTr;
+            m.depthWrite=nextDW;
+            m.opacity=sensOp<0.99?(sensOp<=0.001?0:m.userData.baseOpacity*sensOp):m.userData.baseOpacity;
+            if(changed)m.needsUpdate=true;
+          });
           systemMatsRef.current['sensory']=eList;
         }
         const box=new T.Box3();
@@ -944,7 +982,13 @@ export default function ZAnatomyScene({atlas,state,onSelect,onProgress,onError,f
           // PBR clones and smooth material overrides must be registered too, or opacity and Fade never reach them
           if(pbrSrcMat!==sysMat&&pbrSrcMat!==tendonMat&&!regMats.includes(useMat)){
             useMat.userData.baseOpacity=useMat.opacity;useMat.userData.baseTransparent=useMat.transparent;useMat.userData.baseDepthWrite=useMat.depthWrite;
-            if(curOp<0.95){useMat.transparent=true;useMat.opacity=Math.max(0.02,useMat.opacity*curOp);useMat.depthWrite=false;}
+            const nextTr=curOp<0.99?true:Boolean(useMat.userData.baseTransparent);
+            const nextDW=curOp>=0.95?Boolean(useMat.userData.baseDepthWrite):false;
+            const changed=useMat.transparent!==nextTr||useMat.depthWrite!==nextDW;
+            useMat.transparent=nextTr;
+            useMat.depthWrite=nextDW;
+            useMat.opacity=curOp<0.99?(curOp<=0.001?0:useMat.userData.baseOpacity*curOp):useMat.userData.baseOpacity;
+            if(changed)useMat.needsUpdate=true;
             regMats.push(useMat);
           }
           const isEyePart=isSens||(sys.id==='nervous'&&EYE_RE.test(zn));
@@ -1194,7 +1238,12 @@ export default function ZAnatomyScene({atlas,state,onSelect,onProgress,onError,f
           m.userData.baseOpacity=m.opacity;
           m.userData.baseTransparent=m.transparent;
           m.userData.baseDepthWrite=m.depthWrite;
-          if(curOp<0.99){m.transparent=true;m.opacity=Math.max(0.02,m.opacity*curOp);m.depthWrite=false;}
+          const nextTr=curOp<0.99?true:Boolean(m.userData.baseTransparent);
+          const nextDW=curOp>=0.95?Boolean(m.userData.baseDepthWrite):false;
+          const changed=m.transparent!==nextTr||m.depthWrite!==nextDW;
+          m.transparent=nextTr;m.depthWrite=nextDW;
+          m.opacity=curOp<0.99?(curOp<=0.001?0:m.userData.baseOpacity*curOp):m.userData.baseOpacity;
+          if(changed)m.needsUpdate=true;
         });
         systemMatsRef.current['reproductive']=[...(systemMatsRef.current['reproductive']??[]),...fMats];
 
@@ -1646,22 +1695,7 @@ export default function ZAnatomyScene({atlas,state,onSelect,onProgress,onError,f
         rendererRef.current.clippingPlanes=planes;
       }else{rendererRef.current.clippingPlanes=[];}
     }
-    (Object.entries(systemMatsRef.current) as [SystemId,T.MeshStandardMaterial[]|undefined][]).forEach(([sysId,mats])=>{
-      if(!mats)return;
-      const op=Math.min(1,Math.max(0,systemOpacities?.[sysId]??1));
-      mats.forEach(m=>{
-        const baseOp=typeof m.userData.baseOpacity==='number'?m.userData.baseOpacity:1;
-        const baseTr=Boolean(m.userData.baseTransparent);
-        const baseDW=m.userData.baseDepthWrite!==undefined?Boolean(m.userData.baseDepthWrite):true;
-        const nextTr=op<0.95?true:baseTr;
-        const nextDW=op<0.95?false:baseDW;
-        const changed=m.transparent!==nextTr||m.depthWrite!==nextDW;
-        m.transparent=nextTr;
-        m.depthWrite=nextDW;
-        m.opacity=op<0.99?Math.max(0.02,baseOp*op):baseOp;
-        if(changed)m.needsUpdate=true;
-      });
-    });
+    applySystemOpacities();
   },[state,atlas,fade,hiddenIds,female,muscleLayer,sliceTopPct,sliceBottomPct,sliceSagittalPct,systemOpacities,quizMode,jointConfig,focusIds,heartCut,systemLevels,fadedIds]);
 
   // Measurement helper: angle arcs at vertex B
